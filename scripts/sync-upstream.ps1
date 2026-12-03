@@ -94,12 +94,15 @@ try {
         "packages/helmd/presets/profiles.dat"
     )
     function Resolve-SealedConflicts {
+        # Must return exactly ONE value: callers use it as a boolean, and a stray
+        # Write-Output here turns the result into an array that makes `-not` and
+        # `if` disagree. Progress therefore goes to Write-Host.
         $unmerged = @(git diff --name-only --diff-filter=U)
         if ($unmerged.Count -eq 0) { return $true }
         foreach ($f in $unmerged) {
             if ($sealed -notcontains ($f -replace '\\', '/')) { return $false }
         }
-        Write-Output "  keeping the sealed artifacts out of git (fork policy)..."
+        Write-Host "  keeping the sealed artifacts out of git (fork policy)..."
         foreach ($f in $unmerged) { git rm -f --ignore-unmatch -- $f | Out-Null }
         return $true
     }
@@ -111,8 +114,13 @@ try {
             # A rebase replays the fork's own delete commit, so it hits the same
             # modify/delete conflict; resolve it and continue, bounded so a real
             # conflicting commit stops the run instead of spinning.
-            $rebaseInProgress = Join-Path $repo ".git\rebase-merge"
-            $rebaseReplay = Join-Path $repo ".git\rebase-apply"
+            #
+            # Ask git where its state lives instead of assuming "$repo/.git": in a
+            # linked worktree .git is a FILE pointing at .git/worktrees/<name>, so
+            # a hand-built path silently reports "no rebase in progress" and the
+            # run aborts claiming an unresolvable conflict it never tried to fix.
+            $rebaseInProgress = git rev-parse --git-path rebase-merge
+            $rebaseReplay = git rev-parse --git-path rebase-apply
             $guard = 0
             while ((Test-Path $rebaseInProgress) -or (Test-Path $rebaseReplay)) {
                 $guard++
