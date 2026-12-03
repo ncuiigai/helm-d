@@ -11,12 +11,13 @@
 
 ## [Unreleased]
 
-## [0.7.2] — 2026-12-03（fork：合并上游 0.7.1）
+## [0.7.2-fork.1] — 2026-12-03（fork：合并上游 0.7.1）
 
 ### 合并
 
 - 合入上游 v0.7.1（`0c30e17`“修复宿主提示词契约与会话状态”），冲突仅在三处封印产物上：上游仍在提交 `payload.dat` / `references.dat` / `profiles.dat`，本 fork 视其为构建产物（gitignore）。按 fork 策略保留删除，合并后由 `build-profiles` + `build-sealed` 重新生成。
-- 版本号 0.7.1 → 0.7.2：本 fork 此前已从旧基线发布过自己的 v0.7.1，与上游同名不同内容，保留同号会导致 profile `package.json`、`dsh plugin list` 与更新检查无法区分，且发布流程要求 tag 等于版本号。
+- 版本号带上 `-fork.N` 标志位（`0.7.1` → `0.7.2-fork.1`），不再与上游共用裸版本号：本 fork 此前已从旧基线发布过自己的 v0.7.1，与上游同名不同内容，裸号会导致 profile `package.json`、`dsh plugin list` 与更新检查无法区分。后缀是 SemVer 预发布标识，合法且按 SemVer 规则低于同核心号的正式版（`0.7.2-fork.1 < 0.7.2`），发布流程的 tag 等于版本号断言仍然成立。
+- `scripts/update.ps1` 的版本比较改用 SemVer 规则：原先用 `[version]` 强转，带 `-fork.N` 后缀的版本无法解析，会退回「字符串不同即视为更新」，使较新的 fork 构建被当成可升级目标。
 - 人格改动（fiction / fiction-t5 / fiction-t2）与 CI 发布流程保持不变；上游对本仓库 `profile-switch.check` 的宿主服务初始化修复与 fork 的形状化断言自动合并，二者共存。
 
 ### 修复

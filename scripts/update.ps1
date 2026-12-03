@@ -93,10 +93,52 @@ Remove-LegacyBundles
 
 if ($CheckOnly) { exit 0 }
 
+# Compare as SemVer, not System.Version: fork builds carry a prerelease suffix
+# (0.7.2-fork.1), which [version] cannot parse at all. The old catch fell back
+# to "any string difference is newer", so a fork build ahead of the published
+# release still looked like an upgrade -- the exact downgrade this script
+# promises not to do.
+function Compare-SemVer([string]$a, [string]$b) {
+    # Returns -1/0/1 for $a vs $b; $null when either side is unparseable.
+    # A version WITH a prerelease tail sorts BEFORE the same core without one
+    # (SemVer 2.0.0 rule 11), so 0.7.2-fork.1 < 0.7.2.
+    $parse = {
+        param($v)
+        $m = [regex]::Match($v, '^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.\-]+))?')
+        if (-not $m.Success) { return $null }
+        [pscustomobject]@{
+            Core = @([int]$m.Groups[1].Value, [int]$m.Groups[2].Value, [int]$m.Groups[3].Value)
+            Pre  = if ($m.Groups[4].Success) { $m.Groups[4].Value } else { $null }
+        }
+    }
+    $pa = & $parse $a
+    $pb = & $parse $b
+    if (-not $pa -or -not $pb) { return $null }
+    for ($i = 0; $i -lt 3; $i++) {
+        if ($pa.Core[$i] -ne $pb.Core[$i]) { return $(if ($pa.Core[$i] -gt $pb.Core[$i]) { 1 } else { -1 }) }
+    }
+    if ($null -eq $pa.Pre -and $null -eq $pb.Pre) { return 0 }
+    if ($null -eq $pa.Pre) { return 1 }
+    if ($null -eq $pb.Pre) { return -1 }
+    $ida = $pa.Pre.Split('.')
+    $idb = $pb.Pre.Split('.')
+    for ($i = 0; $i -lt [Math]::Min($ida.Length, $idb.Length); $i++) {
+        $x = $ida[$i]; $y = $idb[$i]
+        $xn = $x -match '^\d+$'; $yn = $y -match '^\d+$'
+        if ($xn -and $yn) {
+            if ([int]$x -ne [int]$y) { return $(if ([int]$x -gt [int]$y) { 1 } else { -1 }) }
+        } elseif ($xn) { return -1 }
+        elseif ($yn) { return 1 }
+        elseif ($x -ne $y) { return $(if ([string]::CompareOrdinal($x, $y) -gt 0) { 1 } else { -1 }) }
+    }
+    if ($ida.Length -ne $idb.Length) { return $(if ($ida.Length -gt $idb.Length) { 1 } else { -1 }) }
+    return 0
+}
+
 $newer = $false
 if ($installed -and $latest) {
-    try   { $newer = ([version]$latest) -gt ([version]$installed) }
-    catch { $newer = ($latest -ne $installed) }
+    $cmp = Compare-SemVer $latest $installed
+    $newer = if ($null -ne $cmp) { $cmp -gt 0 } else { $latest -ne $installed }
 } elseif (-not $installed -and $latest) {
     $newer = $true
 }
@@ -109,7 +151,8 @@ if (-not $newer -and -not $Force) {
 # never silently downgrade: a local/dev build can be newer than the last release
 if ($installed -and $latest) {
     $older = $false
-    try   { $older = ([version]$latest) -lt ([version]$installed) } catch { }
+    $cmpGuard = Compare-SemVer $latest $installed
+    if ($null -ne $cmpGuard) { $older = $cmpGuard -lt 0 }
     if ($older -and -not $AllowDowngrade) {
         Write-Host "[!] installed $installed is NEWER than latest release $latest (local build?)."
         Write-Host "    refusing to downgrade. Publish a new release or pass -AllowDowngrade."
