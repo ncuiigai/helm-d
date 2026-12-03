@@ -1,8 +1,9 @@
 # Sync this fork with upstream and rebuild the fork-local persona catalog.
 #
-#   .\scripts\sync-upstream.ps1                 # fetch, rebase fiction-mode onto upstream/main, rebuild
+#   .\scripts\sync-upstream.ps1                 # fetch, merge upstream/main into the current branch, rebuild
 #   .\scripts\sync-upstream.ps1 -DryRun         # show what a merge would bring, change nothing
-#   .\scripts\sync-upstream.ps1 -Tag v0.7.0     # rebase onto a specific upstream tag instead of main
+#   .\scripts\sync-upstream.ps1 -Tag v0.7.0     # merge a specific upstream tag instead of main
+#   .\scripts\sync-upstream.ps1 -Rebase         # opt in to rebasing instead of merging
 #   .\scripts\sync-upstream.ps1 -SkipChecks     # rebuild only (fast loop while iterating)
 #
 # Why a script: the three sealed artifacts are committed upstream AND regenerated
@@ -10,11 +11,22 @@
 # marks them `merge=ours`; this script additionally re-runs the generators after
 # every merge, so the committed blobs always match the fork's own sources.
 #
+# Why merge by default: rebasing rewrites the fork's published commits, so every
+# sync needs a force-push and detaches the released v0.* tags from the branch tip.
+# A merge commit keeps history append-only and leaves existing tags reachable.
+#
+# Tag collision (2026-12-03): the fork and upstream have both shipped a tag named
+# `v0.7.1`, pointing at DIFFERENT commits. `git fetch upstream --tags` therefore
+# fails with "would clobber existing tag" before any merge starts. Upstream tags
+# are fetched into their own namespace (refs/tags/upstream/*) instead, which is
+# what -Tag resolves against; the fork's own tags stay untouched.
+#
 # Exit codes: 0 = clean, 1 = conflict or gate failure (nothing is force-pushed).
 
 param(
     [string]$Tag,
     [switch]$DryRun,
+    [switch]$Rebase,
     [switch]$SkipChecks
 )
 
@@ -28,10 +40,15 @@ try {
     if ($branch -eq "HEAD") { throw "detached HEAD — check out a branch first" }
 
     Write-Output "fetch upstream..."
-    git fetch upstream --tags --prune
+    # NOT `--tags`: the fork and upstream both ship v0.7.1 with different targets,
+    # so a blanket tag fetch is rejected and the whole run dies before merging.
+    # Branch refs arrive without tags; upstream tags land in their own namespace.
+    git fetch upstream --prune
     if ($LASTEXITCODE -ne 0) { throw "git fetch upstream failed" }
+    git fetch upstream --force "+refs/tags/*:refs/tags/upstream/*" 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "git fetch upstream tags failed" }
 
-    $target = if ($Tag) { "refs/tags/$Tag" } else { "upstream/main" }
+    $target = if ($Tag) { "refs/tags/upstream/$Tag" } else { "upstream/main" }
     git rev-parse --verify $target | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "target $target not found" }
 
@@ -57,15 +74,67 @@ try {
         throw "working tree is dirty — commit or stash first (git status)"
     }
 
+    # The three sealed blobs are committed upstream but gitignored here, so every
+    # sync presents them as a modify/delete conflict — a shape `merge=ours` does
+    # not cover. The fork's policy is to keep them deleted; they are regenerated
+    # from source below. Returns $true only when THOSE are the sole conflicts.
+    $sealed = @(
+        "packages/helmd/payload.dat",
+        "packages/helmd/references.dat",
+        "packages/helmd/presets/profiles.dat"
+    )
+    function Resolve-SealedConflicts {
+        $unmerged = @(git diff --name-only --diff-filter=U)
+        if ($unmerged.Count -eq 0) { return $true }
+        foreach ($f in $unmerged) {
+            if ($sealed -notcontains ($f -replace '\\', '/')) { return $false }
+        }
+        Write-Output "  keeping the sealed artifacts out of git (fork policy)..."
+        foreach ($f in $unmerged) { git rm -f --ignore-unmatch -- $f | Out-Null }
+        return $true
+    }
+
     if ($behind -gt 0) {
-        Write-Output "rebasing onto $target..."
-        git rebase $target
-        if ($LASTEXITCODE -ne 0) {
-            Write-Output ""
-            Write-Output "REBASE CONFLICT. Resolve, then:"
-            Write-Output "  git add -A ; git rebase --continue ; .\scripts\sync-upstream.ps1 -SkipChecks"
-            Write-Output "To bail out:  git rebase --abort"
-            throw "rebase stopped with conflicts (exit $LASTEXITCODE)"
+        if ($Rebase) {
+            Write-Output "rebasing onto $target..."
+            git rebase $target
+            # A rebase replays the fork's own delete commit, so it hits the same
+            # modify/delete conflict; resolve it and continue, bounded so a real
+            # conflicting commit stops the run instead of spinning.
+            $rebaseInProgress = Join-Path $repo ".git\rebase-merge"
+            $rebaseReplay = Join-Path $repo ".git\rebase-apply"
+            $guard = 0
+            while ((Test-Path $rebaseInProgress) -or (Test-Path $rebaseReplay)) {
+                $guard++
+                if ($guard -gt 50) { throw "rebase did not converge after 50 resolutions" }
+                if (-not (Resolve-SealedConflicts)) { break }
+                git -c core.editor=true rebase --continue 2>&1 | Out-Null
+            }
+            if ($LASTEXITCODE -ne 0) {
+                Write-Output ""
+                Write-Output "REBASE CONFLICT outside the sealed artifacts. Resolve, then:"
+                Write-Output "  git add -A ; git rebase --continue ; .\scripts\sync-upstream.ps1 -SkipChecks"
+                Write-Output "To bail out:  git rebase --abort"
+                throw "rebase stopped with conflicts (exit $LASTEXITCODE)"
+            }
+        }
+        else {
+            Write-Output "merging $target..."
+            git merge --no-ff --no-edit $target
+            $mergeExit = $LASTEXITCODE
+            if ($mergeExit -ne 0) {
+                if (Resolve-SealedConflicts) {
+                    git -c core.editor=true commit --no-edit | Out-Null
+                    if ($LASTEXITCODE -ne 0) { throw "could not complete the merge commit" }
+                }
+                else {
+                    Write-Output ""
+                    Write-Output "MERGE CONFLICT outside the sealed artifacts. Resolve, then:"
+                    Write-Output "  git add -A ; git commit --no-edit ; .\scripts\sync-upstream.ps1 -SkipChecks"
+                    Write-Output "To bail out:  git merge --abort"
+                    throw "merge stopped with conflicts (exit $mergeExit)"
+                }
+            }
         }
     }
     else {

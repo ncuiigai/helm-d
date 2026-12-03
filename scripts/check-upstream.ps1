@@ -6,7 +6,7 @@
 # upstream moved. Those are different events with different consequences:
 #
 #   branch pushed   -> your own commits landed on origin; nothing to sync
-#   upstream moved  -> upstream/main advanced past your base; rebase + rebuild
+#   upstream moved  -> upstream/main advanced past your base; merge + rebuild
 #
 # This script prints both, separately, with the numbers that decide it.
 
@@ -14,7 +14,12 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Push-Location $repo
 try {
-    git fetch upstream --tags --prune --quiet
+    # NOT `--tags`: the fork and upstream both ship v0.7.1 pointing at different
+    # commits, so a blanket tag fetch is rejected ("would clobber existing tag")
+    # and would abort this whole status report. Upstream tags go to their own
+    # namespace; nothing here needs them, but keeping them fetchable is harmless.
+    git fetch upstream --prune --quiet
+    git fetch upstream --force --quiet "+refs/tags/*:refs/tags/upstream/*" 2>$null
     git fetch origin --quiet
 
     $branch = git rev-parse --abbrev-ref HEAD
@@ -39,14 +44,14 @@ try {
 
     if ($behind -eq 0) {
         Write-Output "UPSTREAM: no update  (behind 0)"
-        Write-Output "  Nothing to rebase. A 'branch was pushed' banner on GitHub refers to"
+        Write-Output "  Nothing to merge. A 'branch was pushed' banner on GitHub refers to"
         Write-Output "  your own push, not to upstream — check the commit hash in the banner."
     }
     else {
         Write-Output "UPSTREAM: $behind new commit(s)  -- sync needed"
         git log --oneline "HEAD..upstream/main" | Select-Object -First 20
         Write-Output ""
-        Write-Output "  run:  .\scripts\sync-upstream.ps1"
+        Write-Output "  run:  .\scripts\sync-upstream.ps1        (merge; add -Rebase to rewrite history)"
     }
 
     Write-Output ""
