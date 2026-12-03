@@ -2,7 +2,7 @@
 //
 //   node scripts/fix-profile-spec.mjs <profileDir> <spec>
 //   node scripts/fix-profile-spec.mjs C:/Users/me/.dsh/profiles/desktop \
-//        file:C:/Users/me/.dsh/.tgz-cache/helm-d-v0.7.1.tgz
+//        file:C:/Users/me/.dsh/.tgz-cache/helm-d-v0.7.2.tgz
 //
 // Why this exists: switching a profile's helm-d specifier between shapes
 // (`file:<path>` <-> `https://…releases/download/…`) leaves pnpm's lockfile
