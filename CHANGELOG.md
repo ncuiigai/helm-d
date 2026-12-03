@@ -11,6 +11,27 @@
 
 ## [Unreleased]
 
+## [0.7.2] — 2026-12-03（fork：合并上游 0.7.1）
+
+### 合并
+
+- 合入上游 v0.7.1（`0c30e17`“修复宿主提示词契约与会话状态”），冲突仅在三处封印产物上：上游仍在提交 `payload.dat` / `references.dat` / `profiles.dat`，本 fork 视其为构建产物（gitignore）。按 fork 策略保留删除，合并后由 `build-profiles` + `build-sealed` 重新生成。
+- 版本号 0.7.1 → 0.7.2：本 fork 此前已从旧基线发布过自己的 v0.7.1，与上游同名不同内容，保留同号会导致 profile `package.json`、`dsh plugin list` 与更新检查无法区分，且发布流程要求 tag 等于版本号。
+- 人格改动（fiction / fiction-t5 / fiction-t2）与 CI 发布流程保持不变；上游对本仓库 `profile-switch.check` 的宿主服务初始化修复与 fork 的形状化断言自动合并，二者共存。
+
+### 修复
+
+- 同步脚本此前无法运行：fork 与上游各有一个 `v0.7.1` tag 指向不同提交，`git fetch upstream --tags` 以 "would clobber existing tag" 失败，整次同步在取到任何分支引用之前就中止。`sync-upstream.ps1` 与 `check-upstream.ps1` 改为不带 `--tags` 取分支，并将上游 tag 镜像到 `refs/tags/upstream/*`；`-Tag` 改从该命名空间解析，fork 自己的 tag 不受影响。
+- `sync-upstream.ps1` 默认行为由 rebase 改为 merge：rebase 每次同步都重写 fork 已发布的提交，需强制推送，并使已发布的 `v0.*` tag 脱离分支顶端；merge 提交保持历史只追加。需要旧行为时显式 `-Rebase`。
+- 上述三处封印产物的 modify/delete 冲突不属于 `merge=ours` 覆盖的形状，脚本现在在“这三者之外的冲突为零”时自动解决（保留删除），其余冲突仍然中止并给出人工指令。
+- `-DryRun` 在已是最新时不再把 fork 自己的改动列成待删除；预览改用三点 diff（`HEAD...target`），只列本次合并会引入的内容。
+
+### 验证与边界
+
+- `pnpm build` / `pnpm typecheck` 通过，`run-all.mjs` 为 43 PASS，`build-sealed` 与 `verify-pack --require-sealed` 通过（12 文件、109 个封印 payload 文件）。
+- 本机无 `artifacts.mjs` 可识别的全局 dsh 宿主，上游新增的 `host-prompt-contract` 在本机为 SKIP，其断言未在本机实际执行。
+- 合并后仅本地提交，尚未推送、未打 tag、未发布；安装到真实 profile 未执行。
+
 ## [0.7.1] — 2026-11-29（fix：宿主提示词契约与会话状态修复）
 
 ### 修复
