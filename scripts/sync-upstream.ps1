@@ -57,12 +57,22 @@ try {
     Write-Output "branch '$branch': ahead $ahead, behind $behind ($target)"
 
     if ($DryRun) {
+        if ($behind -eq 0) {
+            Write-Output ""
+            Write-Output "already up to date with $target — nothing to merge"
+            Write-Output "[dry run — nothing changed]"
+            exit 0
+        }
         Write-Output ""
         Write-Output "incoming commits:"
         git log --oneline "HEAD..$target" | Select-Object -First 40
         Write-Output ""
-        Write-Output "files that would change:"
-        git diff --stat "HEAD..$target" | Select-Object -Last 25
+        # Three-dot: compare the target against the MERGE BASE, so the listing is
+        # what the sync would actually import. Two-dot (HEAD..target) also reports
+        # the fork's own commits as deletions, which reads like the merge would
+        # delete the fork's work.
+        Write-Output "files the merge would bring in:"
+        git diff --stat "HEAD...$target" | Select-Object -Last 25
         Write-Output ""
         Write-Output "[dry run — nothing changed]"
         exit 0
