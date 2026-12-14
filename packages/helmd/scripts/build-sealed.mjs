@@ -11,7 +11,7 @@
 //   2. Only runtime preset/install scripts seal too (extracted on activation).
 //   3. references/** seals into references.dat (read_reference decrypts in
 //      memory per request). The source references/ dir stays in the repo —
-//      npm pack excludes it via files negation.
+//      the package's files negation keeps it out of the pack.
 //
 // Crypto: built-in profiles key (operator ruling: honor-system; the target
 // is npm's static scanner, not extraction).

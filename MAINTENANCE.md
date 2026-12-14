@@ -41,66 +41,33 @@
 - **桌面版（Electron）**：宿主树打包在 `resources/app.asar` 的 `dsh/node_modules/…` 内（asarUnpack 只解原生模块），npm/PATH 探测看不到。`locateHostStandard()` 先探桌面安装根：宿主自身可执行文件旁（`<dirname(process.execPath)>/resources/app.asar`，`ELECTRON_RUN_AS_NODE` 下 `process.execPath` 仍是打包后的 exe）与 Electron 的 `process.resourcesPath/app.asar` 优先，其后才是 `%LOCALAPPDATA%\Programs\DeepSeek Harness\resources\app.asar` 等默认根与 bundled CLI 所在 PATH 条目上溯三级；命中后以 `archive!entry` 形式返回并由零依赖 asar 读取器读取；`DSH_DESKTOP_APP_ASAR` 可显式钉一个归档。失败不抛，按未定位处理。自定义安装根（如 `D:\…`）靠自锚定即可命中，不需要手工 pin。
 - **新区间边界**：`0.2.3-alpha.3`、`0.2.3-rc.1` 与 `0.3.0` 起仍显式排除（末段 `>=0.3.0-rc.1 <0.3.0` 只准入 0.3.0 的预发布，正式版与 `0.3.1-rc.1` 等后续元组仍被拒）；alpha.2 要求宿主 Node `^24.22.3 || >=26.13.1`。
 - **0.3.0-rc.1/.2 样本来源**：桌面版 `D:\Apply\Software\deepseek-harness`（自定义安装根）的 `resources/app.asar` 内 `@deepseek-ai/dsh-web-app/presets/standard.patch.yml` 与 `dsh-web-frontend` + `dsh-client-ui-theme` 的 token 源文本，二者 hash 均已记进 manifest。宿主内 cordis 4.2.0、schemastery 3.20.0；桌面宿主运行在 Node 24.22.3 / Electron 44.11.5 上。该版 UI token 的声明全部来自 `dsh-client-ui-theme/lib/client.js`（`dsh-web-frontend` 的 css 产物已不含 `--dsw-*` 声明）。rc.2 的 standard / token 源文本 hash 与 rc.1 完全相同（`c218f397bd59…` / `b1a5b9b4b468…`），复用同一对 fixture；cordis / schemastery 仍是 4.2.0 / 3.20.0。
-- **0.3.0-rc.1/.2 的验证深度（如实）**：样本回归（peer 准入两种语义、preset 生成与跨宿主自愈、token 契约覆盖）之外，把桌面 asar 的 0.3.0-rc.2 宿主包解到临时目录，设 `DSH_NODE_MODULES` 指到解出的 `node_modules`，用真实宿主模块跑通了 43 项检查（含 8 项 host-seam，覆盖提示词契约与 0.3.0 的 per-Agent `tools.restrict` 首轮限制）；未在隔离 profile 安装发布包、未冷启动、未跑真实模型任务，也未在真机 Web 前端上目视工作台 UI。
+- **0.3.0-rc.1/.2 的验证深度（如实）**：样本回归（peer 准入两种语义、preset 生成与跨宿主自愈、token 契约覆盖）之外，把桌面 asar 的 0.3.0-rc.2 宿主包解到临时目录，设 `DSH_NODE_MODULES` 指到解出的 `node_modules`，用真实宿主模块跑通了 44 项检查（含 8 项 host-seam，覆盖提示词契约与 0.3.0 的 per-Agent `tools.restrict` 首轮限制）；未在隔离 profile 安装发布包、未冷启动、未跑真实模型任务，也未在真机 Web 前端上目视工作台 UI。
 - 新标准从发布包或宿主归档取得并校验 hash；独立桌面 asar 快照随基线一起升到 `0.3.0-rc.1`（`host-asar` 用它校验「自锚定宿主 + 发布产物指纹一致」）；alpha.2 的冷启动实测不代表区间外兼容。
 
-## 2. 发布流程（checklist 式）
+## 2. 发布流程（fork）
+
+固定契约与完整说明见 [开发指南的打包与发布节](docs/development.md#打包与发布)。日常只跑两个命令：
 
 ```powershell
-# 0. 改完代码后
-git status --porcelain            # 必须干净
-
-# 0.5 检查（必须在封包前跑：build-sealed 会把 dist 移进 .real，检查只认明文 dist）
-pnpm build
-pnpm typecheck
-pnpm test:checks                  # 当前检查集 43 项；任何 SKIP 单独记录
-
-# 1. bump 版本号（唯一位置）
-node -e "const fs=require('fs');const p='packages/helmd/package.json';const pkg=JSON.parse(fs.readFileSync(p,'utf8'));pkg.version='X.Y.Z';fs.writeFileSync(p,JSON.stringify(pkg,null,2)+'\n')"
-
-# 2. 打包（自动同步 preset 源）
-.\scripts\repack.ps1              # 输出 adwmc-helm-d-X.Y.Z.tgz + helm-d.tgz + helmd.tgz 别名
-
-# 3. 隔离验证安装（在新建 DSH_HOME 中执行，不改操作者的 web profile；同版本会被 pnpm 跳过，见 §5）
-dsh plugin --profile web add "<绝对路径>\dist-tgz\helmd.tgz"
-
-# 4. tag + push
-git tag -a vX.Y.Z -m "..."
-git push && git push origin vX.Y.Z
-
-# 5. release —— 格式与模板见 docs/release-notes-template.md（硬性规则，2026-11-06 起）：
-#    title = "helm-d vX.Y.Z — 主题"；正文从 CHANGELOG 对应段复制；资产恰好 3 个 tgz；
-#    发布后不得替换已上传 asset（静默重传用户无法察觉）；安装命令一律版本化 URL。
-gh release create vX.Y.Z `
-  "dist-tgz\adwmc-helm-d-X.Y.Z.tgz" `
-  "dist-tgz\helm-d.tgz" `
-  "dist-tgz\helmd.tgz" `
-  --title "helm-d vX.Y.Z — ..." --notes-file "release-notes-X.Y.Z.md"
-Remove-Item "release-notes-X.Y.Z.md"
-
-# 6. 发布后核验（四条都要绿）
-gh api repos/ADWMC/helm-d/releases/latest -q '.tag_name, (.assets|length)'   # = X.Y.Z, 3
-gh api repos/ADWMC/helm-d/releases/tags/vX.Y.Z -q '.published_at, (.assets[].updated_at)'  # updated 贴近 published，非几天后
-Invoke-WebRequest -Method Head "https://github.com/ADWMC/helm-d/releases/download/vX.Y.Z/helmd.tgz"  # 200
-.\scripts\update.ps1                                                          # installed == latest
+.\scripts\release.ps1            # preflight（不推送、不上传）
+.\scripts\release.ps1 -Publish   # 再跑 preflight，推 fiction-mode 与 annotated tag
 ```
 
-> ⚠️ **安装/更新文档一律用版本化 URL**（`.../releases/download/vX.Y.Z/...`）。`latest/download/*` 只用于旧链接/手工下载，**不要写进 profile 依赖或 lockfile**：滚动资产会让 pnpm 的 sha512 失配（Issue #5，`ERR_PNPM_TARBALL_INTEGRITY`）。
+- **唯一流程**：版本提交 → `release.ps1` → `release.ps1 -Publish` → GitHub Actions `Release` workflow 在 windows-latest 构建并创建 Release。本地不 `gh release create`，不上传本地 tgz。
+- **版本与 tag**：唯一来源是 `packages/helmd/package.json` 的 `version`；fork 用 `<upstream-base>-fork.<n>`；annotated tag 必须恰好 `v<version>`。`release.ps1` 会检查 CHANGELOG 标题和两个 README 的版本化 URL。
+- **名称**：Release 标题 `helm-d v<version> (fork)`；资产恰好一个 `helm-d.tgz`；安装 URL `https://github.com/ncuiigai/helm-d/releases/download/v<version>/helm-d.tgz`。
+- **本地产物**：`dist-tgz/helm-d.tgz` 是待发布的唯一名字；同目录 `adwmc-helm-d-<version>.tgz` 只是 `pnpm pack` 的中间产物。封印使用随机 IV，本地与 CI 的 sha256 不同是正常的，以 Release 正文的 CI sha256 为准。
+- **不可变**：已存在 tag 或同 tag Release 时本地 preflight / workflow 直接失败，不覆盖已上传 asset。需要修正就 bump 版本发新版本。
+- **构建后自检**：workflow 创建 Release 后会下载 `helm-d.tgz` 并核对发布资产只有它、sha256 等于本次构建；不通过则该 run 失败。
 
-> v0.7.1 新增 `host-prompt-contract`：在安装的新宿主真实服务上检查 section 的 order/字面文本/显式撤回、inbox 输入时机、工具筛选的会话边界与卸载恢复。没有新版宿主时会 SKIP；不能用旧式假 assembly 的绿灯代替。运行细节见 [开发指南](docs/development.md#宿主运行时契约)。
+### 发布后核验
 
-> ⚠️ **历史事故**：v0.1.6 创建时漏传了 installer 三件套。v0.5.1fix 的 release 实际只有 3 个 tgz，没有 installer。
->
-> ⚠️ **资产事故记录（2026-11-06 审计核验，均未回滚，属已知问题）**：
-> - **v0.5.0 资产污染**：`releases/download/v0.5.0/helmd.tgz` 与 `helm-d.tgz` 实为 0.5.1 时代旧构建（sha256 `744ea3f9…`），版本化资产 `adwmc-helm-d-0.5.0.tgz` 才是真 0.5.0（`29d33bc1…`，明文未封印形态）；该 release 还挂着一份 0.5.1 资产。钉 `v0.5.0` URL 的用户拿到的是错包——Issue #5 的历史根因。**未清理**（删除 release 资产不可恢复，待维护者裁决）。
-> - **静默换资产**：v0.5.1（published 10-21，assets 10-23 重传）、v0.5.2（+2.7h）、v0.4.0（+1.7h）、v0.4.2（+21min）；仅 v0.5.1fix 在正文留了「覆盖重打」注记。现行规则：发布后不得替换已上传 asset，见 `docs/release-notes-template.md`。
->
-> ⚠️ **改名记录（@dsh-security/helmd → @adwmc/helm-d，2026-09）**：无 scope 的 `helm-d` 被 npm
-> 以防拼写抢注拒绝（与 helmet 过近），定名 `@adwmc/helm-d`。update 脚本会先解析最新 tag，再下载
-> `releases/download/v<tag>/helmd.tgz` 到本地缓存后安装，不会把滚动地址写进 profile。当前 release
-> 资产保持 3 件 tgz：`adwmc-helm-d-X.Y.Z.tgz` + `helm-d.tgz` + `helmd.tgz`；两个别名只用于手工下载/
-> 兼容旧链接，installer 脚本仍随仓库根目录提供，不再作为 release 资产上传。
+```powershell
+gh release view v<version> --repo ncuiigai/helm-d --json assets  # 恰好一个 helm-d.tgz
+gh run list --repo ncuiigai/helm-d --workflow release.yml --limit 5
+```
 
+> 安装/更新文档一律使用带版本的 `releases/download/v<version>/helm-d.tgz`。不要把 `releases/latest/download/*` 写进 profile 依赖：滚动资产会让 pnpm 的 sha512 失配（Issue #5，`ERR_PNPM_TARBALL_INTEGRITY`）。
 ## 3. 改人格 / preset 的流程
 
 1. **运行时人格编辑 `packages/helmd/presets/profiles/ds4.1f.md`**，overlay 编辑同目录对应档位；`persona.txt` 仅做 preset sanity。`presets/preset.yml` 提供 picker 字段。**不要手改 `preset.generated.patch.yml`**——它是生成物
@@ -184,14 +151,13 @@ update 每次运行都执行旧包清扫：剥 deps 里非 helmd 的 `@helm-d/*`
 ## 7. 本机环境速查
 
 ```
-repo            C:\Users\Administrator\Documents\GitHub\helm-d
-registry fork   D:\Reverse\awesome-dsh-plugin（origin=fork，upstream=awesome-dsh-plugin/awesome-dsh-plugin）
-profile         %USERPROFILE%\.dsh\profiles\web\   （node_modules\@adwmc\helm-d → 开发符号链接指向 packages\helmd）
-preset          随包 packages\helmd\preset.generated.patch.yml（dsh >= 0.1.7 无 .agent-presets 部署目录）
-宿主 dsh        %APPDATA%\npm\node_modules\@deepseek-ai\dsh（版本以 `dsh --version` 为准；标准 preset 在其 node_modules\@deepseek-ai\dsh-web-app\presets\standard.patch.yml）
+repo            <clone>\helm-d（origin=ncuiigai/helm-d，默认分支 fiction-mode）
+profile         %DSH_HOME%\profiles\<profile>\
+工具链          .\scripts\release.ps1 通过 _env.ps1 定位 Node >=22.19 与 pnpm 11.7.0
+宿主样本        scripts/checks/fixtures/dsh-host-manifest.json（最新 0.3.0-rc.2）
+preset          随包 packages\helmd\preset.generated.patch.yml（由 gen-preset 从宿主 standard 派生）
 tgz 缓存        %USERPROFILE%\.dsh\.tgz-cache\
-版本化下载      https://github.com/ADWMC/helm-d/releases/download/vX.Y.Z/helmd.tgz（profile 依赖用这个）
-latest 别名    https://github.com/ADWMC/helm-d/releases/latest/download/helmd.tgz（仅手工/兼容旧链接，勿写入 lockfile）
+版本化下载      https://github.com/ncuiigai/helm-d/releases/download/v<version>/helm-d.tgz（profile 依赖用这个）
 商店页          https://dshmarket.com/p/ADWMC/helm-d--packages-helmd/
 PR #2708        已合并 (2026-08-23)
 当前版本        见 packages/helmd/package.json（以它为准，勿信记忆）
@@ -204,11 +170,11 @@ PR #2708        已合并 (2026-08-23)
 - [ ] `pnpm test:checks` 全部绿（自动跑 `scripts/checks/*.check.mjs`；host seam 那几份直接跑在宿主真实 `dsh-session` 包上，宿主换访问器即红，不必等真机会话才暴露）
 - [ ] 手工验收脚本（不进 run-all，按需跑）：`node scripts/checks/session-timing.mjs`（解压 session.v3.jsonl.zstd 做 step/turn 耗时归因）
 - [ ] mock-ctx 工具数与 README/registry 一致（由 `pnpm test:checks` 的 `tool-catalog` 机械核对，无需手数）
-- [ ] `repack` 后 tgz 为 12 文件封印形态：`payload.dat` 仅含运行时 `.real/` 模块与预设/安装脚本（不含旧领域工具或领域脚本），不含 `presets/persona.txt`、`presets/profiles/`、明文 `scripts/`；含 `preset.generated.patch.yml` + `presets/preset.yml` + `presets/profiles.dat`，且**不再**含任何 `agent.cordis.yml`
+- [ ] `repack` 后 tgz 为 13 文件封印形态（含 pnpm pack 自动带入的 LICENSE）：`payload.dat` 仅含运行时 `.real/` 模块与预设/安装脚本（不含旧领域工具或领域脚本），不含 `presets/persona.txt`、`presets/profiles/`、明文 `scripts/`；含 `preset.generated.patch.yml` + `presets/preset.yml` + `presets/profiles.dat`，且**不再**含任何 `agent.cordis.yml`
 - [ ] `verify-pack --require-sealed` 解封 `payload.dat`，确认 `scripts/gen-preset.mjs` / `setup-preset.{ps1,sh}` 与两个真实入口都在（缺失即红）
 - [ ] setup-preset 从安装位置跑通，输出 `unchanged:`（即与仓库产物逐字节一致）
 - [ ] `dsh web --dump-config` 里出现 `- id: preset-helmd` / `config: id: helmd` / 末行 `@adwmc/helm-d/agent`，且 preset 的 plugins 行集合 = 宿主 standard 行 + `helmd`（0.1.7 的挂载证明，不需要开真机会话）
-- [ ] release 3 个资产齐全 + 稳定别名 200
+- [ ] release 恰好一个资产 `helm-d.tgz`，sha256 与 Release 正文一致（workflow 自动下载核对）
 - [ ] **preset 护栏**（每次改动 `preset.generated.patch.yml` 产物后）：新开 helmd-preset 测试会话，读首条 `request/header`——首轮 tools 恰为 `[pwsh, read]`（Windows）或 `[bash, read]`（Linux/macOS），晋升后全量目录含 helmd 域工具 + 平台工具且 ≥60 个。不达标立即回滚 `.bak` 并查 `dev-docs/incident-2026-08-26-preset-stale-generation.md` §4（本地归档，不入库）
   - 产物结构那一半已自动跑：自动修复后 `health.autoHeal` 会带 `artifact check OK (N rows …)`（行集合 = 宿主 standard + helmd、无重复 id、helmd 行恰好一次、persona 激活行在）——失败会写成 `ARTIFACT CHECK FAILED: …`
   - 真机会话那一半（首轮平台 shell + read）仍需操作者手跑：它要在重启后的宿主里发起请求，无法由宿主进程自证

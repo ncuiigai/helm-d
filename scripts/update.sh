@@ -22,7 +22,7 @@ for arg in "$@"; do
   esac
 done
 
-REPO="ADWMC/helm-d"
+REPO="ncuiigai/helm-d"
 DSH_HOME="${DSH_HOME:-$HOME/.dsh}"
 PKG="$DSH_HOME/profiles/$PROFILE/node_modules/@adwmc/helm-d/package.json"
 
@@ -92,7 +92,7 @@ if [ -n "$installed" ] && [ "$DOWN" != "1" ]; then
   fi
 fi
 
-name="helmd.tgz"
+name="helm-d.tgz"
 url="https://github.com/$REPO/releases/download/$latest_tag/$name"
 cache="$DSH_HOME/.tgz-cache"
 mkdir -p "$cache"

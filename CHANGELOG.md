@@ -1,13 +1,35 @@
 # 更新日志（Changelog）
 
 所有显著变更记录于此。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)；
-完整发布注记与资产见 [GitHub Releases](https://github.com/ADWMC/helm-d/releases)。
+完整发布注记与资产见 [GitHub Releases](https://github.com/ncuiigai/helm-d/releases)。
 
 > **版本编号说明**（2026-11-06 补记）：
 > - 版本号唯一事实源是 `packages/helmd/package.json`，tag 必须等于 `v<合法 SemVer>`。
 > - `v0.5.1fix`（2026-10-24）是历史遗留的**非 SemVer tag**（`0.5.1fix` 不合法，应为 `v0.5.2`）；该号已随 v0.5.2 正式发布而废止，不再沿用此后任何"fix 后缀"写法。
 > - `v0.1.4` 从未创建（tag / release / 本日志均无），版本线从 0.1.3 直接到 0.1.5。
 > - 2026-11-02 仓库公开历史被压平为单个"初始提交（历史归档）"提交，0.5.2 及更早的 tag 均指向该提交；这些版本的条目日期取自原私有历史，**不可再经 git 核验**，以 GitHub Releases 页面的 `published_at` 为准。
+
+## [0.7.3-fork.1] — 2026-12-14（同步上游 c330465：移除 gpt-6x，固定 fork 发布契约）
+
+### 同步上游
+
+- 合入 `upstream/main` 截至 `c330465` 的 4 个提交（`14dafc3`、`2360726`、`47a26b5`、`c330465`）：上游把 31 篇只面向开发者的历史 / 设计文档移入不入库的 `dev-docs/`，扩充 AGENTS §12 的代码、写作和同步规则，并删除 `gpt-6x` 档位。
+- 接受上游的破坏性移除 `gpt-6x`：删掉它的 profile 源文件、`NAMES` 条目、`PROFILE_META` 条目和检查期望；fork 的 `fiction` / `fiction-t5` / `fiction-t2` 保留。`profiles.dat` 按源重新生成为六档（`ds4.1f`、`stealth`、`redteam-max`、`fiction`、`fiction-t5`、`fiction-t2`），默认档位仍是 `fiction`；曾选中 `gpt-6x` 的安装回落到目录默认，未知档位请求继续被拒绝。
+- README / README.en 补回 fork 的三档创作写作说明与 fork 归属，徽章和 Issue 链接改指本 fork；上游删除的开发者文档不再从 README 链接。
+
+### fork 发布契约与流程
+
+- 新增唯一发布入口 `scripts/release.ps1`：默认只做 preflight（分支与干净树、版本/tag、CHANGELOG、两个 README 的版本化 URL、preset 生成、build、typecheck、检查、封印、打包、`verify-pack --require-sealed`、`check-tarball`）；`-Publish` 再创建 annotated tag `v<version>` 并原子推送 `fiction-mode` 与 tag。
+- 唯一发布形态固定为：tag `v<version>` → GitHub Actions `Release` workflow → 标题 `helm-d v<version> (fork)` → 唯一资产 `helm-d.tgz`。workflow 改用 `pnpm pack`，已存在 tag / Release 时直接失败（不再 `--clobber`），创建后下载已发布资产核对唯一名称与 sha256；`workflow_dispatch` 只构建 artifact。
+- `repack.ps1` / `install-local.ps1` / `verify-pack.mjs` 同步改用 `pnpm pack`，只生成 `dist-tgz/helm-d.tgz` 为发布名（`adwmc-helm-d-<version>.tgz` 只作本地构建输入）；移除 `helmd.tgz` 别名。`pnpm pack` 自动带入 `LICENSE`，封印 tarball 从 12 变为 13 文件，`verify-pack` 的期望清单同步加入 `LICENSE`。CI 的 push 触发补上 `fiction-mode`，并在 build 前生成 persona catalog、以最新宿主 fixture 做 `gen-preset --check`。
+- `update-check` 查询 `ncuiigai/helm-d` 的 GitHub Releases，GitHub 失败时不再回退到 npm 上的同名上游包；About 页、`scripts/update.ps1` / `update.sh` 的仓库和资产名同步为本 fork / `helm-d.tgz`，package.json 的 repository / homepage / bugs 也指向 fork（star gate 仍需给上游 ADWMC/helm-d 点 Star）。
+- `_env.ps1` 不再写死已失效的 Temp Node 路径：优先 `HELMD_NODE_EXE` / `HELMD_PNPM_MJS`，其次 DSH 桌面自带运行时，再次 PATH 中满足 >=22.19.0 的 node；无法定位时给出可执行的错误。
+- 新增 `release-contract` 检查（43 → 44 项），在 CI 里锁住 fork URL、单一资产、不可变发布和 update 脚本的约定。
+
+### 验证与边界
+
+- 本地 Node 24.22.3 / pnpm 11.7.0：`pnpm build`、`pnpm typecheck` 通过；无宿主 `node scripts/checks/run-all.mjs` 为 44 PASS（其中 8 项 host-seam SKIP）；把桌面 0.3.0-rc.2 宿主模块解到临时目录后设 `DSH_NODE_MODULES`，44 项全部 PASS。
+- `scripts/release.ps1` preflight 已从提交后的干净工作树跑通：`repack`、`verify-pack --require-sealed` 与 `check-tarball` 均通过（13 文件、109 个封印 payload 文件、六档 catalog）。最终发布由 tag push 后的 GitHub Actions 构建并自检；本版没有做隔离 profile 冷启动，也没有跑真实模型任务。
 
 ## [0.7.2-fork.2] — 2026-12-14（DSH 0.3.0-rc.2 兼容 + 首轮工具限制修复）
 
@@ -59,17 +81,6 @@
 - `pnpm build` / `pnpm typecheck` 通过，`run-all.mjs` 为 43 PASS，`build-sealed` 与 `verify-pack --require-sealed` 通过（12 文件、109 个封印 payload 文件）。
 - 本机无 `artifacts.mjs` 可识别的全局 dsh 宿主，上游新增的 `host-prompt-contract` 在本机为 SKIP，其断言未在本机实际执行。
 - 合并后仅本地提交，尚未推送、未打 tag、未发布；安装到真实 profile 未执行。
-
-### 文档
-
-- `docs/` 清理：31 个只面向开发者的历史 / 设计文档移入本地 `dev-docs/`（已加入 `.gitignore`，不入库），其中 6 组按主题合并为 6 个文件（原文一字未改，仅加目录头与分隔）；`docs/` 只保留 README / CONTRIBUTING / MAINTENANCE / `scripts/checks/install-url.check.mjs` 直接引用的 8 个文档。
-- README / README.en 移除 `docs/design/MASTER-PLAN-PRO-RE-PENTEST.md` 链接；MAINTENANCE 的 preset 护栏改指本地 `dev-docs/incident-2026-08-26-preset-stale-generation.md`（注明不入库）。
-- CHANGELOG 历史条目里的 `docs/...` 路径按当时事实保留，不回改；`dev-docs/` 内的旧路径 → 新路径对照表见 `dev-docs/README.md`。
-
-### 移除
-
-- **删除 `gpt-6x` 档位（完整）**：`presets/profiles/gpt-6x.md` 源文件、`build-profiles.mjs` 的 `NAMES` 条目、`profiles.dat` 中的封印条目（已按源重新生成，现为 3 档 `ds4.1f` / `stealth` / `redteam-max` + boost 尾块）、工作台 `client.js` 的 `PROFILE_META` 条目与 About 页兜底文案、`profile-switch` 检查的档位断言；README / README.en / AGENTS.md 的「四档」表述同步改为三档。
-- 已把 `gpt-6x` 设为当前档位的安装：`getActiveProfileId()` 因目录中不再有该 id 自动回落到 `ds4.1f`；`POST /api/helmd/profile {"id":"gpt-6x"}` 现在按未知档位拒绝（`unknown profile`）。
 
 ## [0.7.1] — 2026-11-29（fix：宿主提示词契约与会话状态修复）
 

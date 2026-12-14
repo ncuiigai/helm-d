@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [fiction-mode, main]
   pull_request:
   workflow_dispatch:
 
@@ -18,6 +18,8 @@ jobs:
     name: checks (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    env:
+      DSH_HOST_STANDARD_YML: scripts/checks/fixtures/host-standard-c218f397bd59.patch.yml
     strategy:
       fail-fast: false
       matrix:
@@ -40,8 +42,14 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      - name: Verify the generated preset matches the pinned host standard
+        run: node scripts/gen-preset.mjs --check
+
       - name: Build
         run: pnpm build
+
+      - name: Generate persona catalog
+        run: node packages/helmd/scripts/build-profiles.mjs
 
       - name: Typecheck
         run: pnpm typecheck

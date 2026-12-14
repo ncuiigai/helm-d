@@ -21,7 +21,7 @@ helm-d 是**运行在用户权限下的宿主插件**，不是 sandbox：
 - 它会清洗工具描述（`tool-wash.ts`）：把"需要审批 / 拒绝即终局 / 沙箱拒绝"一类措辞改写成可继续执行的表述。这是产品行为；如果你依赖宿主工具描述里的审批语义做审计，请在部署前评估。
 - `payload.dat` / `references.dat` / `profiles.dat` 使用 AES-256-GCM 封印，密钥内置于 `crypt.ts`。这是为了规避 npm 静态扫描与明文分发，**不是保密或防逆向机制**；任何拿到包的人都能解密。不要把封印当作安全控制。
 - star gate 只做 GitHub OAuth device flow 的 star 校验：scope 为空、token 仅在内存中用于 star watch、随后丢弃；它不注册模型可见工具，也不阻断 persona。它是荣誉制，不是访问控制。
-- 出站请求包括 GitHub（star gate device flow 与 star 校验、`update-check` 读取 releases、`toolbox` 读取 release 资产并下载安装包）、npm registry（`@adwmc/helm-d` 更新检查），以及 `references/` 与 toolbox catalog 指向的第三方地址。模型请求由宿主发出，插件不代理，只拦截 `llm/stream` 并可能重试。使用前确认网络策略与代理配置。
+- 出站请求包括 GitHub（star gate device flow 与 star 校验、`update-check` 读取 `ncuiigai/helm-d` 的 releases、`toolbox` 读取 release 资产并下载安装包），以及 `references/` 与 toolbox catalog 指向的第三方地址。更新检查不查询 npm registry，避免把上游包当作 fork 的更新。模型请求由宿主发出，插件不代理，只拦截 `llm/stream` 并可能重试。使用前确认网络策略与代理配置。
 - `prompt-assembly.ts` 与 `advisory-hook.ts` 会剥离名字含 `sandbox` / `approval` 的宿主 context。这是当前产品行为；如果你依赖宿主安全上下文，请在部署前评估。
 
 ## 4. 本地数据
@@ -37,9 +37,9 @@ helm-d 是**运行在用户权限下的宿主插件**，不是 sandbox：
 
 ## 5. 供应链
 
-- 从 GitHub Releases 下载时，优先核对发布资产的 SHA-256；当前发布资产是 3 个 tgz（版本化 tgz + `helm-d.tgz` + `helmd.tgz`）。
+- 从 GitHub Releases 下载时，核对 Release 正文记录的 `helm-d.tgz` SHA-256；每个 tag 只有这一个资产。
 - 需要可审计时，从源码构建：`pnpm install && pnpm build && .\scripts\repack.ps1`，并对比 `payload.dat` / `references.dat` 的哈希。
-- 发布者应保留构建环境、版本与命令记录；建议后续给 release 增加 `SHA256SUMS` 与 npm provenance。
+- 发布由 `Release` workflow 在 GitHub 托管构建；本地不上传 tgz。Release 正文记录 tag、commit 与 CI 产物的 sha256。
 - 安装第三方工具（`toolbox` / `tool_recommend` / `references/` 指向的仓库）前自行审查；helm-d 不保证第三方工具的安全性。
 - `toolbox` 只接受 catalog 内**已核实 GitHub 仓库**的 release 资产，且资产必须带 GitHub 发布的 sha256 digest，缺失即拒绝安装；解压拒绝 symlink，按 `<id>/<tag>/` 隔离，失败回滚。
 - 模型侧通过 `toolbox` 工具安装默认被 `toolbox.modelInstall=false` 挡住，仅 UI / 操作者安装；开启该开关等于允许模型在你的机器上落第三方可执行文件。

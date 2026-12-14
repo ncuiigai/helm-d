@@ -9,13 +9,13 @@
 
 **A security-analysis plugin for DeepSeek Harness.**
 
-14 orchestration tools · 353 reference docs + 9 indexes · case evidence chain · four hot-swappable persona profiles
+14 orchestration tools · 353 reference docs + 9 indexes · case evidence chain · three security tiers + three creative-writing profiles, hot-swappable
 
-[![Release](https://img.shields.io/github/v/release/ADWMC/helm-d?style=flat-square&label=release)](https://github.com/ADWMC/helm-d/releases)
-[![Stars](https://img.shields.io/github/stars/ADWMC/helm-d?style=flat-square&logo=github&label=stars)](https://github.com/ADWMC/helm-d/stargazers)
-[![CI](https://github.com/ADWMC/helm-d/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ADWMC/helm-d/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ncuiigai/helm-d?style=flat-square&label=release)](https://github.com/ncuiigai/helm-d/releases)
+[![Stars](https://img.shields.io/github/stars/ncuiigai/helm-d?style=flat-square&logo=github&label=stars)](https://github.com/ncuiigai/helm-d/stargazers)
+[![CI](https://github.com/ncuiigai/helm-d/actions/workflows/ci.yml/badge.svg?branch=fiction-mode)](https://github.com/ncuiigai/helm-d/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)](LICENSE)
-[![views](https://hits.sh/github.com/ADWMC/helm-d.svg?label=views&color=2563eb&style=flat-square)](https://hits.sh/github.com/ADWMC/helm-d/)
+[![views](https://hits.sh/github.com/ncuiigai/helm-d.svg?label=views&color=2563eb&style=flat-square)](https://hits.sh/github.com/ncuiigai/helm-d/)
 [![Telegram](https://img.shields.io/badge/Telegram-%40helm__xD-26A5E4?style=flat-square&logo=telegram&logoColor=white)](https://t.me/helm_xD)
 
 [Install](#install) · [Quick start](#quick-start) · [Capabilities](#capabilities) · [Workbench](#workbench) · [Tools](#tools) · [Docs](#docs) · [中文](README.md)
@@ -23,6 +23,8 @@
 </div>
 
 > **For authorized security testing only.** Full legal terms in [DISCLAIMER.en.md](DISCLAIMER.en.md).
+>
+> This is a fork of [ADWMC/helm-d](https://github.com/ADWMC/helm-d) on the `fiction-mode` branch. It adds three creative-writing profiles to the three upstream security tiers; the default profile is `fiction`.
 
 ## Sponsors
 
@@ -54,12 +56,13 @@ Telegram / X / Apple / Google / GPT accounts and memberships, with order lookup 
 
 ## What it is
 
-helm-d is a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) plugin. It does not modify the host binary; it adds four things through cordis hooks:
+helm-d is a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) plugin. It does not modify the host binary; it adds these capabilities through cordis hooks:
 
 - **14 orchestration tools** for Case lifecycle, routing/references and external-tool discovery; no bundled domain analyzers or active probes.
 - **An evidence chain**: tool output lands in `evidence/`; conclusions must cite E ids and a reproducible `repro_cmd`.
 - **On-demand knowledge**: 353 reference docs plus 9 indexes read through `read_reference`, never stuffed into the system prompt.
-- **Three persona tiers**: ds4.1f / stealth / redteam-max, switched from the workbench without restarting the host.
+- **Three security tiers**: ds4.1f / stealth / redteam-max, switched from the workbench without restarting the host.
+- **Three creative-writing profiles (fork)**: fiction (default) / fiction-t5 / fiction-t2, hot-swappable in the same way.
 
 It is **not** an engine patch: no on-disk changes to approvals or the sandbox, and no separate process. It can coexist with patch-style tools.
 
@@ -68,7 +71,7 @@ It is **not** an engine patch: no on-disk changes to approvals or the sandbox, a
 **Requirements**: Node >= 22.19 and the [`dsh`](https://github.com/deepseek-ai/deepseek-harness) CLI.
 
 ```bash
-dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.2-fork.2/helm-d.tgz
+dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.3-fork.1/helm-d.tgz
 dsh web
 ```
 
@@ -104,21 +107,21 @@ Citing an E id that does not exist is rejected. `repro_cmd` is required: a concl
 |---|---|
 | **Six domains, external specialists** | Android, Web, Native, Protocol, Malware and AI-Security references and tool discovery; no built-in domain analyzers |
 | **Case & evidence** | On-disk workspace, automatic evidence capture, E-id validation, `repro_cmd` gate; `case_status` restores context after compaction |
-| **Persona profiles** | ds4.1f / stealth / redteam-max; `POST /api/helmd/profile` disposes and re-registers the persona section in place — no host restart |
+| **Persona profiles** | upstream ds4.1f / stealth / redteam-max + fork fiction / fiction-t5 / fiction-t2; `POST /api/helmd/profile` disposes and re-registers the persona section in place — no host restart |
 | **On-demand references** | 353 docs plus 9 indexes routed by `skill_catalog` and read by `read_reference`, not injected into the system prompt |
 | **Autonomy packet** | `case_status` returns hypotheses, findings, evidence, dead ends, the matching playbook and the next action |
 | **Workbench** | Six tabs — Armor / Case / Tools / Intercept / Settings / About — with a sidebar-first entry, backed by `/api/helmd/*` |
 
 <details>
-<summary>What the three persona profiles change (expand)</summary>
+<summary>What the three upstream security profiles change (expand)</summary>
 
 | Profile | Positioning | Content |
 |---|---|---|
-| **ds4.1f** | "似乎是ds4.1f v10" — general-purpose default | Full base rules |
+| **ds4.1f** | "似乎是ds4.1f v10" — upstream default | Full base rules |
 | **stealth** | "概率通用（轻量）" — low-noise | ds4.1f + minimal output / read-first / single-target focus |
 | **redteam-max** | "概率通用（加厚）" — heavier pentest | ds4.1f + full attack chain / dual-column output / complete deliverables |
 
-All three are sealed in `profiles.dat`. Switching disposes the old section and re-registers it in place; no host restart.
+All six profiles are sealed in `profiles.dat`; the fork default is `fiction`. Switching disposes the old section and re-registers it in place; no host restart.
 
 </details>
 
@@ -126,7 +129,7 @@ All three are sealed in `profiles.dat`. Switching disposes the old section and r
 
 Click the `helmd` workbench button in the DSH session header. It opens the right sidebar first and falls back to a popover only when the sidebar service is unavailable:
 
-- **Profiles**: switch between the three personas live.
+- **Profiles**: switch between the three upstream security profiles and the three fork creative-writing profiles live.
 - **Case**: the case bound to this session — hypotheses, findings, evidence and open questions. When unbound it shows a hint plus recent on-disk cases instead of another session's investigation.
 - **Tools**: external tool catalog (GitHub repos only), install status, release-asset install/uninstall.
 - **Intercept**: counts and recent history from the stream refusal loop.
@@ -195,7 +198,7 @@ See [architecture](docs/architecture.md) and [design principles](docs/principles
 <summary>Expand the star curve</summary>
 <br/>
 
-<a href="https://star-history.com/#ADWMC/helm-d&Date"><img src="https://api.star-history.com/svg?repos=ADWMC/helm-d&type=Date" alt="Star history" width="720"></a>
+<a href="https://star-history.com/#ncuiigai/helm-d&Date"><img src="https://api.star-history.com/svg?repos=ncuiigai/helm-d&type=Date" alt="Star history" width="720"></a>
 
 </details>
 
@@ -210,13 +213,13 @@ See [architecture](docs/architecture.md) and [design principles](docs/principles
 ```bash
 # Update: remove first, then install the target version (never latest/download)
 dsh plugin --profile web remove @adwmc/helm-d
-dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.2-fork.2/helm-d.tgz
+dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.3-fork.1/helm-d.tgz
 
 # Uninstall
 dsh plugin --profile web remove @adwmc/helm-d
 ```
 
-Replace `v0.7.2-fork.2` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
+Replace `v0.7.3-fork.1` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
 
 ## Docs
 
@@ -233,7 +236,7 @@ Replace `v0.7.2-fork.2` with the target Release tag; do not use `releases/latest
 
 ## Community and support
 
-- Questions and requests: [GitHub Issues](https://github.com/ADWMC/helm-d/issues)
+- Questions and requests: [GitHub Issues](https://github.com/ncuiigai/helm-d/issues)
 - Star gate issues: [Star gate help](docs/star-gate-help.md)
 
 If helm-d is useful to you, a Star is appreciated.

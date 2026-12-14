@@ -7,7 +7,7 @@
 #   .\scripts\install-local.ps1 -NoBuild            # reuse the last tgz in dist-tgz/
 #   .\scripts\install-local.ps1 -SkipChecks         # fast loop: build + seal, no gate
 #
-# Why not `npm pack` from a clean clone: the package ships SEALED artifacts
+# Why not `pnpm pack` from a clean clone: the package ships SEALED artifacts
 # (payload.dat / references.dat / profiles.dat). They must be regenerated from
 # this fork's sources before packing, or the installed plugin runs upstream's
 # personas with the fork's profiles/*.md sitting unused on disk.
@@ -35,6 +35,10 @@ try {
     $outDir = Join-Path $repo "dist-tgz"
 
     if (-not $NoBuild) {
+        Write-Output "sync preset from the installed host..."
+        node (Join-Path $repo "scripts\gen-preset.mjs")
+        if ($LASTEXITCODE -ne 0) { throw "gen-preset failed (exit $LASTEXITCODE)" }
+
         Write-Output "build..."
         pnpm build 2>&1 | Select-Object -Last 2
         if ($LASTEXITCODE -ne 0) { throw "pnpm build failed" }
@@ -62,14 +66,16 @@ try {
     $version = (Get-Content (Join-Path $repo "packages\helmd\package.json") -Raw | ConvertFrom-Json).version
     Push-Location (Join-Path $repo "packages\helmd")
     try {
-        $tgzLine = cmd /c "npm pack --pack-destination `"$outDir`" 2>&1"
-        if ($LASTEXITCODE -ne 0) { $tgzLine | Select-Object -Last 10; throw "npm pack failed" }
+        $tgzLine = pnpm pack --pack-destination $outDir 2>&1
+        if ($LASTEXITCODE -ne 0) { $tgzLine | Select-Object -Last 10; throw "pnpm pack failed" }
     }
     finally { Pop-Location }
 
-    $tgz = Get-ChildItem $outDir -Filter "adwmc-helm-d-$version.tgz" | Select-Object -First 1
-    if (-not $tgz) { throw "packed tarball not found in $outDir" }
-    Copy-Item $tgz.FullName (Join-Path $outDir "helmd.tgz") -Force
+    $versioned = Join-Path $outDir "adwmc-helm-d-$version.tgz"
+    if (-not (Test-Path -LiteralPath $versioned)) { throw "packed tarball not found in $outDir" }
+    $canonical = Join-Path $outDir "helm-d.tgz"
+    Copy-Item -LiteralPath $versioned -Destination $canonical -Force
+    $tgz = Get-Item -LiteralPath $canonical
     Write-Output "packed: $($tgz.FullName)  ($([math]::Round($tgz.Length/1MB,2)) MB, v$version)"
 
     if ($PackOnly) { Write-Output "$($tgz.FullName)"; exit 0 }

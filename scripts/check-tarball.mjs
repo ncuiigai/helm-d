@@ -6,7 +6,7 @@
 // Run by .github/workflows/release.yml before the asset is uploaded, and usable
 // locally before pushing a tag. The tarball is the only thing a user ever
 // installs, so its own sealed catalog is what must be inspected — checking the
-// repo sources proves nothing about what npm pack actually picked up (the
+// repo sources proves nothing about what the package manager actually picked up (the
 // `files` whitelist is what decides that).
 import { mkdtempSync, readFileSync, rmSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";

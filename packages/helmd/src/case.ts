@@ -1106,7 +1106,7 @@ export function renderSarif(caseName: string, findings: Finding[]): string {
       tool: {
         driver: {
           name: 'helm-d',
-          informationUri: 'https://github.com/ADWMC/helm-d',
+          informationUri: 'https://github.com/ncuiigai/helm-d',
           rules: ruleIds.map((id) => ({ id, name: id })),
         },
       },

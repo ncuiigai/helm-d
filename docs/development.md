@@ -1,6 +1,6 @@
 # 开发指南（helm-d）
 
-> 面向在 `ADWMC/helm-d` 仓库内改代码、改 preset、打发布包的人。
+> 面向在 `ncuiigai/helm-d`（`fiction-mode`）仓库内改代码、改 preset、打发布包的人。
 > 贡献流程见 [CONTRIBUTING.md](../CONTRIBUTING.md)；安全边界见 [SECURITY.md](../SECURITY.md)；总方案见本地归档 `dev-docs/design/MASTER-PLAN-PRO-RE-PENTEST.md`（开发者文档，不入库）。
 
 ## 环境
@@ -11,11 +11,11 @@
 | pnpm | `11.7.0`（`package.json#packageManager`） |
 | 宿主 | dsh 已安装才能跑全部 `test:checks` |
 
-> **本机 note（Windows）**：PATH 上的 `node` / `pnpm` / `npm` 是 nvm4w 的 shim，会读仓库根的 `.nvmrc`（`22.19.0`），该版本没装时直接报 `Node.js v22.19.0 is not installed`。可行做法：把 DSH 随附运行时的 `…\dependencies\node\bin` 前置到 PATH（`node -v` = 24.22.3），pnpm 用同一个 node 跑 `…\dependencies\pnpm\bin\pnpm.cjs`，并把一个调用该 pnpm 的 `pnpm.cmd` 放进 PATH（`pnpm -r build` 会再 spawn `pnpm`）。`npm` 只有 shim，`repack.ps1` 的 `npm run build` / `npm pack` 需要在 `.nvmrc` 不可见的 cwd 下运行（或改用 `npm --prefix` + `npm pack <dir>` 的等价步骤）。
+> **环境入口**：在仓库根执行 `. .\_env.ps1`。它按 `HELMD_NODE_EXE` / `HELMD_PNPM_MJS` → 当前 DSH 桌面自带运行时 → PATH 中满足 `>=22.19.0` 的 node 的顺序定位工具链，并为 pnpm 建 shim。`scripts/release.ps1`、`repack.ps1`、`install-local.ps1` 会自动 dot-source 它；打包与 `verify-pack` 均使用 pnpm，不再依赖 npm。CI 用 setup-node / pnpm action 提供同一组版本。
 
 当前兼容样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5`、`0.2.3-alpha.1/.2` 与 `0.3.0-rc.1/.2`；后几版的宿主依赖、preset 与 UI token 来自已发布 npm 包或桌面版 `resources/app.asar` 内的实际包。alpha.2 的宿主要求 Node `^24.22.3 || >=26.13.1`（高于本项目的 Node 编译下限），0.3.0-rc.2 桌面宿主内置 Node 24.22.3 / Electron 44.11.5；最近一次宿主冷启动实测仍在 Node 26.13.1 / dsh 0.2.3-alpha.2 上，0.3.0-rc.1/.2 用真实宿主模块回归了提示词契约与首轮工具限制（`tools.restrict`）并做过样本回归，未冷启动。开发依赖由 `pnpm-workspace.yaml` 固定在 `0.3.0-rc.2` / cordis `4.2.0` / schemastery `3.20.0`。v0.7.1 发布包延续 0.2.2-rc.5 的固定 standard fixture 基线，其他宿主安装时依赖指纹校验和自愈重新生成。
 
-> 宿主含缝检查（host-seam）默认靠 PATH / npm 全局安装探测宿主。本机只有桌面版时，可把 `resources/app.asar` 里的 `dsh/node_modules` 用 Electron 的 asar 感知 fs 解到临时目录，设 `DSH_NODE_MODULES=<临时目录>\node_modules` 后运行 `node scripts/checks/run-all.mjs`；`Host 0.3.0-rc.2` 由此 43 项全 PASS。
+> 宿主含缝检查（host-seam）默认靠 PATH / npm 全局安装探测宿主。本机只有桌面版时，可把 `resources/app.asar` 里的 `dsh/node_modules` 用 Electron 的 asar 感知 fs 解到临时目录，设 `DSH_NODE_MODULES=<临时目录>\node_modules` 后运行 `node scripts/checks/run-all.mjs`；`Host 0.3.0-rc.2` 由此 44 项全 PASS。
 
 ```bash
 corepack enable
@@ -52,7 +52,7 @@ pnpm test:checks
 - 动态 section 必须通过 `literalSection()` 提供 `name`、有限数值 `order`、`text` 和 `interpolate: false`。关闭或撤回时传空文本；直接省略会使新版宿主继续保留旧指令。用户文本和参考正文不能作为宿主模板求值。
 - 新版宿主的 assembly waterfall 不再携带工具；首轮筛选改在 `tools.resolve` 的会话工具选择上生效。Cordis facade 需经 `cordis.original` 归一，按原始服务共享包装；卸载必须移除自己的筛选并在最后一个实例退出时恢复方法。旧版保留 assembly 工具路径。
 - 首轮输入从已消费 inbox 消息或旧版 `user/message` 提取，排除 runtime-context 与取消输入；不能以日志末尾事件名判断用户是否发起任务。
-- `node scripts/checks/host-prompt-contract.check.mjs` 在已安装新版宿主上验证真实组装、字面插值、接纳更新、会话追加与工具选择；无宿主或不具备新版 API 时明确 SKIP。检查集共 43 项，不能把 SKIP 当作宿主验证通过。
+- `node scripts/checks/host-prompt-contract.check.mjs` 在已安装新版宿主上验证真实组装、字面插值、接纳更新、会话追加与工具选择；无宿主或不具备新版 API 时明确 SKIP。检查集共 44 项，不能把 SKIP 当作宿主验证通过。
 - v0.7.1 发布验证：隔离 `DSH_HOME` 中通过 `dsh plugin --profile web add <本地 tgz>` 安装，`dsh web --no-open --port 19371` 冷启动；临时诊断插件挂载 helmd 会话并实际执行 `route_task` / `read_reference`，检查首轮 4 工具与动态 assembly；携带该隔离实例自己的浏览器凭据访问 `/api/helmd/health`，结果 HTTP 200 / OK。不复用或输出操作者凭据，不触发模型请求。
 
 保护分流的历史纯函数仍在 `packages/helmd/src/protection-route.ts`，但 `protection_route` 已不注册。逆向决策读取 `native/protection-detection-methodology.md` 与 `native/packer-handling.md`，专业工具在外部执行；Case 中的 E-id 只证明已保存资料，不替代理解验证。
@@ -69,17 +69,47 @@ pnpm check:refs  # 只校验是否漂移（test:checks 也会跑）
 ## 更新日志与版本同步
 
 - 单一事实源：根目录 `CHANGELOG.md`。开发中的变更写 `[Unreleased]`，发布时改成 `[<version>] — YYYY-MM-DD`。
-- 版本号只在 `packages/helmd/package.json` 改；About 页“检查更新”读取这个版本，与 GitHub Release tag（去掉 `v`）比较。
-- README / README.en 的安装与更新命令必须用 `releases/download/v<version>/...`；每次发版同步这两个 URL。禁止把 `releases/latest/download/*` 写进 profile 依赖（Issue #5，pnpm lockfile 的 sha512 会失配）。About 页用当前版本动态拼 URL，不需要手改。
+- 版本号只在 `packages/helmd/package.json` 改；fork 版本形如 `<upstream-base>-fork.<n>`，tag 等于 `v<version>`。
+- README / README.en 的安装命令必须指向 `https://github.com/ncuiigai/helm-d/releases/download/v<version>/helm-d.tgz`，每次发版同步这两个 URL。禁止把 `releases/latest/download/*` 写进 profile 依赖（Issue #5，pnpm lockfile 的 sha512 会失配）。About 页用当前版本动态拼 URL，不需要手改。
 - 每次发布同步三处工具清单：
   - `MAINTENANCE.md` 的“当前计数基准：N 个工具”；
   - `README.md` / `README.en.md` 的工具数与工具表；
   - `scripts/checks/tool-catalog.check.mjs` 的必需工具名。
-- GitHub Release 的正文从 `CHANGELOG.md` 当前版本段复制，格式遵循 `docs/release-notes-template.md`（title 统一 `helm-d vX.Y.Z — 主题`、正文单 H1、资产 3 tgz 照实标 sha256）；About 页“更新日志”优先显示 Release body 的 bullet（`/api/helmd/update` 返回 `releaseNotes`），拉不到时回退到内置摘要。
-- **发布后不得替换已上传 asset**：GitHub 允许同名单币覆盖且页面 `published_at` 不变，用户无法察觉（v0.5.1 / v0.5.2 / v0.4.0 / v0.4.2 均有静默重传史）。确需修正就发新版本，或在正文顶部保留「覆盖重打」注记。
-- 发布顺序：改 CHANGELOG → 改版本 → `pnpm build` / `typecheck` / `test:checks` → `repack.ps1` → `verify-pack --require-sealed` → tag + Release。
+- GitHub Release 标题固定为 `helm-d v<version> (fork)`，由 Release workflow 创建；正文从 `CHANGELOG.md` 对应段生成，带构建 tag、commit 与 `helm-d.tgz` 的 sha256。About 页“更新日志”读取 Release body，拉不到时回退到内置摘要。
+- **发布后不得替换已上传 asset**：同名单币覆盖后页面 `published_at` 不变，用户无法察觉。Release workflow 遇到已存在的 tag/release 会失败而不是覆盖；确需修正就发新版本。
+- 发布顺序：改 CHANGELOG → 改版本与 README URL → commit → `scripts/release.ps1` → `scripts/release.ps1 -Publish` → 等 Release workflow 成功；本地不上传 tgz。
 
-## 打包
+## 打包与发布
+
+本 fork 的发布只有一条路径：在 `fiction-mode` 上提交版本变更，运行本地 preflight，推送 `v<version>` 注解 tag；GitHub Actions 的 Release workflow 在 windows-latest 构建并发布。`workflow_dispatch` 只产出运行 artifact，不创建 Release。
+
+| 项 | 固定值 |
+|---|---|
+| 仓库 / 分支 | `ncuiigai/helm-d` / `fiction-mode` |
+| 版本 → tag | `packages/helmd/package.json` → `v<version>` |
+| Release 标题 | `helm-d v<version> (fork)` |
+| Release 资产 | 恰好一个：`helm-d.tgz` |
+| 安装 URL | `https://github.com/ncuiigai/helm-d/releases/download/v<version>/helm-d.tgz` |
+
+### 本地 preflight
+
+`scripts/release.ps1` 确认分支干净、tag 尚未存在、CHANGELOG 有对应标题且两个 README 带有当前版本 URL；随后用 manifest 最新的宿主 standard fixture 重新生成 preset，执行 install/build/typecheck/check suite，封印并打包，再跑 `verify-pack --require-sealed` 与 `check-tarball`。它不推送，也不上传本地 tgz。
+
+```powershell
+.\scripts\release.ps1
+```
+
+`dist-tgz/` 里有两个名字：`pnpm pack` 产生的 `adwmc-helm-d-<version>.tgz` 是本地构建输入，`helm-d.tgz` 是唯一发布资产，二者字节相同。封印用随机 IV，所以本地 `helm-d.tgz` 的 sha256 与 CI 产物不会相同；以 Release 正文记录的 CI sha256 为准。
+
+### 发布
+
+```powershell
+.\scripts\release.ps1 -Publish
+```
+
+该命令再次跑 preflight，创建 annotated tag `v<version>`，原子推送 `fiction-mode` 和 tag。tag 推送触发 Release workflow：它跑 build/typecheck/checks、封印、打包、创建 Release，再下载刚上传的 `helm-d.tgz` 校验资产名、数量与 sha256。已存在同 tag 或同 tag Release 时它直接失败，不覆盖已发布资产；要修正就发新版本。
+
+### 直接打包（不发布）
 
 ```powershell
 node scripts/gen-preset.mjs
@@ -87,18 +117,7 @@ node scripts/gen-preset.mjs
 node scripts/verify-pack.mjs --require-sealed
 ```
 
-tarball 12 文件（封印形态）；`payload.dat` 仅含两个入口的运行时依赖闭包与预设/安装脚本，旧领域工具和领域分析模块不进入 tarball 的明文 dist 或 payload，首次导入解压。release 资产 3 个 tgz。
-
-## 发布门禁
-
-1. `git status` 干净
-2. `pnpm build` + `typecheck` + `test:checks`
-3. `repack.ps1`
-4. `verify-pack --require-sealed`
-5. 隔离 profile 安装 + 冷启动
-6. `git tag v<version>`；版本合法 SemVer（禁止 `fix` 后缀；prerelease 用 `-alpha.N` 并标 `--prerelease`）
-7. Release 上传 3 tgz；title = `helm-d v<version> — 主题`，正文照 `docs/release-notes-template.md`
-8. 发布后核验：`releases/tags/v<version>` 的 `assets[].updated_at` 贴近 `published_at`（未发生覆盖重传），版本化 URL HEAD 200
+tarball 13 文件（封印形态，较 npm pack 多一个自动带入的 LICENSE）；`payload.dat` 仅含两个入口的运行时依赖闭包与预设/安装脚本，旧领域工具和领域分析模块不进入 tarball 的明文 dist 或 payload，首次导入解压。Release 资产只有 `helm-d.tgz` 一个。
 
 ## 常见故障
 

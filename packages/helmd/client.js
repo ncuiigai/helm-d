@@ -1193,7 +1193,7 @@ exports.apply = function apply(ctx) {
 		var version = String((result && result.currentVersion) || props.version || "unknown").replace(/^v/i, "");
 		var latest = result && result.latestVersion ? String(result.latestVersion).replace(/^v/i, "") : "";
 		var installTag = version && version !== "unknown" ? version : "X.Y.Z";
-		var installUrl = "https://github.com/ADWMC/helm-d/releases/download/v" + installTag + "/helm-d.tgz";
+		var installUrl = "https://github.com/ncuiigai/helm-d/releases/download/v" + installTag + "/helm-d.tgz";
 		var linkStyle = { color: "var(--dsw-alias-state-business-primary)", textDecoration: "none" };
 		var codeStyle = {
 			margin: "8px 0 0", padding: "10px 12px",
@@ -1250,20 +1250,20 @@ exports.apply = function apply(ctx) {
 				) : null,
 				result && latest && result.updateAvailable
 					? h("div", { style: { marginTop: 4, fontSize: 12 } },
-						h("a", { href: result.releaseUrl || "https://github.com/ADWMC/helm-d/releases/latest", target: "_blank", rel: "noopener noreferrer", style: linkStyle }, "打开 Releases")
+						h("a", { href: result.releaseUrl || "https://github.com/ncuiigai/helm-d/releases/latest", target: "_blank", rel: "noopener noreferrer", style: linkStyle }, "打开 Releases")
 					)
 					: null,
 				h("div", { style: { marginTop: 6, fontSize: 12, color: "var(--dsw-alias-label-secondary)" } },
 					"作者 ",
 					h("a", { href: "https://github.com/ADWMC", target: "_blank", rel: "noopener noreferrer", style: linkStyle }, "ADWMC"),
 					" · ",
-					h("a", { href: "https://github.com/ADWMC/helm-d", target: "_blank", rel: "noopener noreferrer", style: linkStyle }, "ADWMC/helm-d")
+					h("a", { href: "https://github.com/ncuiigai/helm-d", target: "_blank", rel: "noopener noreferrer", style: linkStyle }, "ncuiigai/helm-d")
 				)
 			),
 			h("div", { style: S.card },
 				h("div", { style: S.title }, "更新地址"),
 				h("div", { style: Object.assign({}, S.body, { marginTop: 4 }) },
-					h("a", { href: "https://github.com/ADWMC/helm-d/releases", target: "_blank", rel: "noopener noreferrer", style: linkStyle }, "github.com/ADWMC/helm-d/releases")
+					h("a", { href: "https://github.com/ncuiigai/helm-d/releases", target: "_blank", rel: "noopener noreferrer", style: linkStyle }, "github.com/ncuiigai/helm-d/releases")
 				),
 				h("pre", { style: codeStyle }, "dsh plugin --profile web add " + installUrl),
 				h("div", { style: Object.assign({}, S.caption, { marginTop: 6 }) }, "版本化 URL；不要用 latest/download 写进 profile 依赖（会导致 pnpm lockfile sha512 失配）。")
@@ -1274,7 +1274,7 @@ exports.apply = function apply(ctx) {
 							h("span", { style: S.title }, "更新日志"),
 							h("span", { style: S.caption }, result && latest ? "Releases v" + latest : "内置摘要")
 						),
-						h("a", { href: "https://github.com/ADWMC/helm-d/blob/main/CHANGELOG.md", target: "_blank", rel: "noopener noreferrer", style: Object.assign({}, S.caption, linkStyle) }, "完整日志")
+						h("a", { href: "https://github.com/ncuiigai/helm-d/blob/fiction-mode/CHANGELOG.md", target: "_blank", rel: "noopener noreferrer", style: Object.assign({}, S.caption, linkStyle) }, "完整日志")
 					),
 				h("div", { style: { display: "flex", flexDirection: "column", gap: 4, marginTop: 8 } },
 					changes.map(function (line) {
@@ -1676,7 +1676,7 @@ exports.apply = function apply(ctx) {
 			border: "0.5px solid var(--dsw-alias-border-l3)", background: "transparent",
 			color: "var(--dsw-alias-label-primary)", fontSize: 12, fontFamily: "inherit", cursor: "pointer",
 		};
-		var repoUrl = "https://github.com/" + (status.repo || "ADWMC/helm-d");
+				var repoUrl = "https://github.com/" + (status.repo || "ncuiigai/helm-d");
 		var held = status.hold === "authorized-unstarred";
 
 		return h("div", {
@@ -1767,13 +1767,13 @@ exports.apply = function apply(ctx) {
 				h("div", { style: { fontSize: 11, lineHeight: "16px", color: "var(--dsw-alias-label-tertiary)" } },
 					"遇到问题？ ",
 					h("a", {
-						href: "https://github.com/ADWMC/helm-d/blob/main/docs/star-gate-help.md",
+						href: "https://github.com/ncuiigai/helm-d/blob/fiction-mode/docs/star-gate-help.md",
 						target: "_blank", rel: "noopener noreferrer",
 						style: { color: "var(--dsw-alias-state-business-primary)", textDecoration: "none" },
 					}, "查看帮助"),
 					" · ",
 					h("a", {
-						href: "https://github.com/ADWMC/helm-d/issues/new",
+						href: "https://github.com/ncuiigai/helm-d/issues/new",
 						target: "_blank", rel: "noopener noreferrer",
 						style: { color: "var(--dsw-alias-state-business-primary)", textDecoration: "none" },
 					}, "提交 Issue")

@@ -16,7 +16,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 
-$Repo = "ADWMC/helm-d"
+$Repo = "ncuiigai/helm-d"
 $Bundle = "@adwmc/helm-d"
 $DSH_HOME = if ($env:DSH_HOME) { $env:DSH_HOME } else { Join-Path $env:USERPROFILE ".dsh" }
 
@@ -160,7 +160,7 @@ if ($installed -and $latest) {
     }
 }
 
-$name = "helmd.tgz"
+$name = "helm-d.tgz"
 $url = "https://github.com/$Repo/releases/download/$latestTag/$name"
 $cacheDir = Join-Path $DSH_HOME ".tgz-cache"
 New-Item -ItemType Directory -Force $cacheDir | Out-Null

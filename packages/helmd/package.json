@@ -1,16 +1,16 @@
 {
   "name": "@adwmc/helm-d",
-  "version": "0.7.2-fork.2",
+  "version": "0.7.3-fork.1",
   "type": "module",
   "license": "AGPL-3.0-or-later",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ADWMC/helm-d.git",
+    "url": "git+https://github.com/ncuiigai/helm-d.git",
     "directory": "packages/helmd"
   },
-  "homepage": "https://github.com/ADWMC/helm-d#readme",
+  "homepage": "https://github.com/ncuiigai/helm-d#readme",
   "bugs": {
-    "url": "https://github.com/ADWMC/helm-d/issues"
+    "url": "https://github.com/ncuiigai/helm-d/issues"
   },
   "keywords": [
     "dsh",

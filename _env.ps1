@@ -1,37 +1,65 @@
 # Node/pnpm environment for the helm-d fork.
 #
-# Upstream pins Node 22.19.0 in .nvmrc, but nvm on this machine cannot install
-# it (its metadata cache under the scoop persist dir refuses writes, and the
-# nodejs.org manifest fetch times out from nvm's 3s budget). The official zip is
-# unpacked to %TEMP% instead, and two .cmd shims forward `node` / `pnpm` to it.
+# Resolution order:
+#   1. HELMD_NODE_EXE + HELMD_PNPM_MJS when explicitly set;
+#   2. the Node 24 and pnpm 11 bundled with the running DSH desktop app;
+#   3. node.exe already on PATH, if it is >= 22.19.0.
 #
-# The shims matter: pnpm lifecycle children resolve `node` from PATH, so an
-# ambient nvm shim (node 24) would win and .nvmrc would fail the build with
-# "Node.js v22.19.0 is not installed or cannot be found".
+# The old version hard-coded a Temp install of Node 22.19.0. Temp cleanup
+# removed it, so every script that dot-sources this file failed before doing
+# any work. Keep the lookup derived from the current environment.
 #
 # Dot-source from pwsh:   . .\_env.ps1
+# CI uses setup-node + pnpm/action-setup instead and does not call this file.
 
-$NodeRoot = "C:\Users\ncui\AppData\Local\Temp\node2219\node-v22.19.0-win-x64"
-$ShimDir  = "C:\Users\ncui\AppData\Local\Temp\helmd-shim"
-$PnpmMjs  = "C:\Users\ncui\AppData\Local\node\corepack\v1\pnpm\11.7.0\dist\pnpm.mjs"
+$ErrorActionPreference = 'Stop'
 
-if (-not (Test-Path "$NodeRoot\node.exe")) { throw "node 22.19 runtime missing at $NodeRoot" }
-if (-not (Test-Path $PnpmMjs))             { throw "pnpm 11.7.0 mjs missing at $PnpmMjs" }
+function Test-HelmdNode([string]$path) {
+    if (-not $path -or -not (Test-Path -LiteralPath $path -PathType Leaf)) { return $false }
+    try {
+        $raw = & $path --version 2>$null
+        if ($LASTEXITCODE -ne 0 -or $raw -notmatch '^v(\d+)\.(\d+)\.(\d+)$') { return $false }
+        return (([int]$Matches[1] -gt 22) -or ([int]$Matches[1] -eq 22 -and [int]$Matches[2] -ge 19))
+    }
+    catch { return $false }
+}
 
-# (Re)create the shims — cheap, and keeps them pointing at the right runtime
-# after a temp cleanup.
-New-Item -ItemType Directory -Force $ShimDir | Out-Null
-Set-Content -Path "$ShimDir\node.cmd" -Encoding ascii -NoNewline -Value @"
-@echo off
-"$NodeRoot\node.exe" %*
-"@
-Set-Content -Path "$ShimDir\pnpm.cmd" -Encoding ascii -NoNewline -Value @"
-@echo off
-"$NodeRoot\node.exe" "$PnpmMjs" %*
-"@
+$dependencies = $null
+if ($env:DSH_NODE_EXECUTABLE) {
+    $appRoot = Split-Path -Parent $env:DSH_NODE_EXECUTABLE
+    $candidateDependencies = Join-Path $appRoot 'resources\runtime\primary-runtime\dependencies'
+    if (Test-Path -LiteralPath $candidateDependencies) { $dependencies = $candidateDependencies }
+}
 
-$env:PATH = "$ShimDir;$NodeRoot;$env:PATH"
-$env:CI = "true"                                    # no TTY: allow pnpm to purge node_modules
-$env:PNPM_HOME = "C:\Users\ncui\AppData\Local\pnpm"
+$nodeCandidates = @()
+if ($env:HELMD_NODE_EXE) { $nodeCandidates += $env:HELMD_NODE_EXE }
+if ($dependencies) { $nodeCandidates += (Join-Path $dependencies 'node\bin\node.exe') }
+$nodeCandidates += @(Get-Command node.exe -All -ErrorAction SilentlyContinue | ForEach-Object Source)
+$nodeCandidates += 'C:\Program Files\nodejs\node.exe'
+$NodeExe = $nodeCandidates | Where-Object { Test-HelmdNode $_ } | Select-Object -First 1
+if (-not $NodeExe) {
+    throw 'No Node >=22.19.0 found. Install Node 22.19+, or set HELMD_NODE_EXE to node.exe.'
+}
 
-Write-Host "node $(node --version)  pnpm $(pnpm --version)  (shim: $ShimDir)"
+$pnpmCandidates = @()
+if ($env:HELMD_PNPM_MJS) { $pnpmCandidates += $env:HELMD_PNPM_MJS }
+if ($dependencies) { $pnpmCandidates += (Join-Path $dependencies 'pnpm\bin\pnpm.mjs') }
+$PnpmMjs = $pnpmCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+if (-not $PnpmMjs) {
+    throw 'pnpm 11.7.0 not found. Set HELMD_PNPM_MJS to the pnpm.mjs entry point.'
+}
+
+$nodeDir = Split-Path -Parent $NodeExe
+$shimDir = Join-Path ([System.IO.Path]::GetTempPath()) 'helmd-shim'
+New-Item -ItemType Directory -Force -Path $shimDir | Out-Null
+$pnpmCmd = Join-Path $shimDir 'pnpm.cmd'
+$body = '@echo off' + "`r`n" + '"' + $NodeExe + '" "' + $PnpmMjs + '" %*' + "`r`n"
+Set-Content -LiteralPath $pnpmCmd -Value $body -Encoding ascii -NoNewline
+
+$env:PATH = "$shimDir;$nodeDir;$env:PATH"
+$env:HELMD_PNPM_MJS = $PnpmMjs
+$env:CI = 'true'
+
+$nodeVersion = & $NodeExe --version
+$pnpmVersion = & $NodeExe $PnpmMjs --version
+Write-Host "node $nodeVersion  pnpm $pnpmVersion  (shim: $shimDir)"

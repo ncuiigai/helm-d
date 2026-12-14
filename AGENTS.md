@@ -133,9 +133,9 @@
 ### 12.1 开工与门禁
 
 - **开工前**：读 `CONTRIBUTING.md` 与 `docs/development.md`；开发环境用 Node >=22.19、pnpm 11.7.0。
-- **完成门禁**：`pnpm build` → `pnpm typecheck` → `pnpm test:checks`（当前 43 项）。没有安装 dsh 宿主时，host 相关检查会 SKIP；报告时写「SKIP / 未验证」，不要写成 PASS。
+- **完成门禁**：`pnpm build` → `pnpm typecheck` → `pnpm test:checks`（当前 44 项）。没有安装 dsh 宿主时，host 相关检查会 SKIP；报告时写「SKIP / 未验证」，不要写成 PASS。
 - **禁止手改生成物**：`packages/helmd/preset.generated.patch.yml`、`dist/`、`.real/`、`payload.dat`、`references.dat`、`profiles.dat`，以及 `references/index.md` 与 8 个领域索引。改源，然后重新生成（`pnpm gen:refs` / `node packages/helmd/scripts/build-profiles.mjs` / `node packages/helmd/scripts/build-sealed.mjs`），再用对应的 `--check` 校验。
-- **单一事实源**：运行时 persona 在 `packages/helmd/presets/profiles/ds4.1f.md`（`stealth` / `redteam-max` 以 `--- extends: ds4.1f ---` 叠加）→ `build-profiles.mjs` → `profiles.dat`；`persona.txt` 只做 preset sanity；preset 平台行由 `gen-preset.mjs` 从宿主 standard 派生；参考正文 `references/` → `build-sealed.mjs` → `references.dat`；索引由 `scripts/gen-references-index.mjs` 生成。同一事实只留一个编辑点，别处只引用不复制。
+- **单一事实源**：运行时 persona 在 `packages/helmd/presets/profiles/*.md`（上游 `ds4.1f` 及 `stealth` / `redteam-max` overlay；fork 另有 `fiction` 及 `fiction-t5` / `fiction-t2` overlay，默认 `fiction`；`gpt-6x` 已移除）→ `build-profiles.mjs` → `profiles.dat`；`persona.txt` 只做 preset sanity；preset 平台行由 `gen-preset.mjs` 从宿主 standard 派生；参考正文 `references/` → `build-sealed.mjs` → `references.dat`；索引由 `scripts/gen-references-index.mjs` 生成。同一事实只留一个编辑点，别处只引用不复制。
 
 ### 12.2 代码要求
 
@@ -177,7 +177,7 @@
 | 改了什么 | 必须同步 |
 |---|---|
 | 工具增删 / 改名 / 数量 | `MAINTENANCE.md`「当前计数基准：N 个工具」、README / README.en 工具表与数量、`scripts/checks/tool-catalog.check.mjs`、工作台文案 |
-| 版本号 | `packages/helmd/package.json`、README / README.en 安装与更新 URL、CHANGELOG、tag |
+| 版本号 | `packages/helmd/package.json`、README / README.en 安装与更新 URL、CHANGELOG、tag；先运行 `scripts/release.ps1` 再 `-Publish`（契约见 `docs/development.md#打包与发布`） |
 | persona 或档位 | `presets/profiles/*.md`、`build-profiles.mjs` 的 `NAMES`、`profiles.dat`（重新生成）、`client.js` 的 `PROFILE_META`、`profile-switch` 检查、README / README.en 档位表、本文件 §12.1 |
 | references 正文增删改 | `pnpm gen:refs`（`index.md` + 8 个领域索引）、`references.dat`（`build-sealed.mjs`）、README 参考数量 |
 | preset / 宿主契约 | `gen-preset.mjs`、`preset.generated.patch.yml`、peer 范围、`preset-*` / `peer-range` 检查 |
@@ -189,7 +189,7 @@
 
 ### 12.5 打包、发布与数据
 
-- **打包 / 发布**：发布前跑 `node scripts/gen-preset.mjs`、`.\scripts\repack.ps1` 与 `node scripts/verify-pack.mjs --require-sealed`（封印 tarball 12 文件）；版本必须是合法 SemVer，tag 等于 `v<version>`；当前 release 资产是 3 个 tgz，不包含 installer；发布后不得替换已上传 asset。
-- **宿主兼容口径**：已验证样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5` 与 `0.2.3-alpha.1/.2`；区间外版本与真实模型端到端任务未验证，报告时照实写。
+- **打包 / 发布**：唯一流程是 `scripts/release.ps1` → `scripts/release.ps1 -Publish`，由 tag push 触发 GitHub Actions Release workflow。版本是合法 SemVer（fork 用 `<upstream-base>-fork.<n>`），tag 等于 `v<version>`；标题 `helm-d v<version> (fork)`；每 tag 恰好一个资产 `helm-d.tgz`；本地不上传 tgz；发布后不得替换已上传 asset。完整契约与本地直接打包命令见 `docs/development.md#打包与发布`。
+- **宿主兼容口径**：已验证样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5`、`0.2.3-alpha.1/.2` 与 `0.3.0-rc.1/.2`；完整列表与验证深度见 `MAINTENANCE.md` §1.1。区间外版本与真实模型端到端任务未验证，报告时照实写。
 - **数据与凭据**：不提交 `cookie.txt`、`helmd-cases/`、`_refs/`、`dist-tgz/`、`tmp/`、`output/`、`pentest-kit/`、`.playwright-cli/`、`.helm-pi/`、`probe/`、`package/`、`.real/`、`clear/`、`idor-lab/`、`model-catalog.json`、`provider-probe.json`、`solo.md`；日志与证据中的凭据先脱敏。
 - **报告格式**：继续使用 §9 的四类前缀；结论附命令或文件证据，拿不出证据的归入「已修复未验证」。

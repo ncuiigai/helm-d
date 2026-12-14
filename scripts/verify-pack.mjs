@@ -3,7 +3,7 @@
 //
 //   node scripts/verify-pack.mjs
 //   node scripts/verify-pack.mjs --require-sealed
-//   node scripts/verify-pack.mjs --tarball dist-tgz/helmd.tgz
+//   node scripts/verify-pack.mjs --tarball dist-tgz/helm-d.tgz
 //
 // The release gate runs the --require-sealed form after scripts/repack.ps1.
 // A normal dev checkout has plaintext dist/ after `pnpm build`, so the default
@@ -35,6 +35,8 @@ const EXPECTED = new Set([
   'presets/preset.yml',
   'presets/profiles.dat',
   'references.dat',
+  // pnpm pack includes the package-level LICENSE; npm pack did not.
+  'LICENSE',
 ])
 
 const FORBIDDEN_PREFIXES = [
@@ -118,17 +120,24 @@ function readTarball(tgz) {
 function packLocal() {
   const tmp = mkdtempSync(join(tmpdir(), 'helmd-pack-'))
   try {
-    const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-    const stdout = execFileSync(npm, ['pack', '--json', '--pack-destination', tmp], {
-      cwd: pkgDir,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      // Node 24 on Windows refuses to spawn .cmd files without a shell (EINVAL).
-      shell: process.platform === 'win32',
-    })
-    const info = JSON.parse(stdout)[0]
-    if (!info || typeof info.filename !== 'string') throw new Error('npm pack --json returned no filename')
-    return readTarball(join(tmp, info.filename))
+    const args = ['pack', '--pack-destination', tmp]
+    const common = { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+    const pnpmMjs = process.env.HELMD_PNPM_MJS
+    if (pnpmMjs && existsSync(pnpmMjs)) {
+      // _env.ps1 resolves the DSH-bundled pnpm. Launching its JS entry via the
+      // current node avoids spawning a .cmd and Node 24's shell deprecation.
+      execFileSync(process.execPath, [pnpmMjs, ...args], common)
+    } else {
+      const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
+      execFileSync(pnpm, args, {
+        ...common,
+        // Node 24 on Windows refuses to spawn .cmd files without a shell (EINVAL).
+        shell: process.platform === 'win32',
+      })
+    }
+    const packed = readdirSync(tmp).filter((name) => name.endsWith('.tgz'))
+    if (packed.length !== 1) throw new Error(`pnpm pack produced ${packed.length} tarballs (expected 1)`)
+    return readTarball(join(tmp, packed[0]))
   } finally {
     rmSync(tmp, { recursive: true, force: true })
   }
@@ -240,7 +249,7 @@ function main() {
 
   const pkg = packLocal()
   try {
-    verify(pkg, 'npm pack')
+    verify(pkg, 'pnpm pack')
   } finally {
     pkg.cleanup()
   }

@@ -1,12 +1,13 @@
 // Update check: compare the installed package version with the latest GitHub
-// release (fallback: npm registry). Reuses star-gate's proxy-aware transport
-// because native fetch ignores proxy settings.
+// release of this fork. Reuses star-gate's proxy-aware transport because
+// native fetch ignores proxy settings. There is deliberately no npm fallback:
+// @adwmc/helm-d on npm is the upstream package, not this fork.
 import { readFileSync } from 'node:fs'
 import { requestText } from './star-gate.js'
 
-const REPO = 'ADWMC/helm-d'
+const REPO = 'ncuiigai/helm-d'
 const RELEASES_URL = `https://github.com/${REPO}/releases/latest`
-const CHANGELOG_URL = `https://github.com/${REPO}/blob/main/CHANGELOG.md`
+const CHANGELOG_URL = `https://github.com/${REPO}/blob/fiction-mode/CHANGELOG.md`
 
 export interface UpdateStatus {
   currentVersion: string
@@ -17,7 +18,7 @@ export interface UpdateStatus {
   /** Bullet excerpts from the GitHub release body; empty when only npm answered. */
   releaseNotes: string[]
   checkedAt: string
-  source: 'github' | 'npm' | null
+  source: 'github' | null
   error?: string
 }
 
@@ -73,20 +74,8 @@ async function latestFromGithub(): Promise<{ version: string; url: string; notes
   }
 }
 
-async function latestFromNpm(): Promise<string> {
-  const response = await requestText('https://registry.npmjs.org/@adwmc/helm-d/latest', {
-    method: 'GET',
-    headers: { accept: 'application/json' },
-  })
-  if (response.status !== 200) throw new Error(`npm HTTP ${String(response.status)}`)
-  const data = JSON.parse(response.text) as { version?: unknown }
-  const version = normalizeVersion(data.version)
-  if (version === '') throw new Error('npm registry carries no version')
-  return version
-}
-
-/** Check GitHub first, then npm. Network failures are reported in `error`
- *  instead of throwing so the panel can render them. */
+/** Check GitHub. Network failures are reported in `error` instead of throwing
+ *  so the panel can render them. */
 export async function checkForUpdate(): Promise<UpdateStatus> {
   const current = installedVersion()
   const base: UpdateStatus = {
@@ -107,22 +96,12 @@ export async function checkForUpdate(): Promise<UpdateStatus> {
       updateAvailable: versionDiffers(current, latest.version),
       releaseUrl: latest.url,
       releaseNotes: latest.notes,
-      source: 'github',
-    }
+    source: 'github',
+  }
   } catch (githubError) {
-    try {
-      const latest = await latestFromNpm()
-      return {
-        ...base,
-        latestVersion: latest,
-        updateAvailable: versionDiffers(current, latest),
-        source: 'npm',
-      }
-    } catch (npmError) {
-      return {
-        ...base,
-        error: `${(githubError as Error).message}; npm: ${(npmError as Error).message}`,
-      }
+    return {
+      ...base,
+      error: (githubError as Error).message,
     }
   }
 }
