@@ -60,6 +60,17 @@
 - 本机无 `artifacts.mjs` 可识别的全局 dsh 宿主，上游新增的 `host-prompt-contract` 在本机为 SKIP，其断言未在本机实际执行。
 - 合并后仅本地提交，尚未推送、未打 tag、未发布；安装到真实 profile 未执行。
 
+### 文档
+
+- `docs/` 清理：31 个只面向开发者的历史 / 设计文档移入本地 `dev-docs/`（已加入 `.gitignore`，不入库），其中 6 组按主题合并为 6 个文件（原文一字未改，仅加目录头与分隔）；`docs/` 只保留 README / CONTRIBUTING / MAINTENANCE / `scripts/checks/install-url.check.mjs` 直接引用的 8 个文档。
+- README / README.en 移除 `docs/design/MASTER-PLAN-PRO-RE-PENTEST.md` 链接；MAINTENANCE 的 preset 护栏改指本地 `dev-docs/incident-2026-08-26-preset-stale-generation.md`（注明不入库）。
+- CHANGELOG 历史条目里的 `docs/...` 路径按当时事实保留，不回改；`dev-docs/` 内的旧路径 → 新路径对照表见 `dev-docs/README.md`。
+
+### 移除
+
+- **删除 `gpt-6x` 档位（完整）**：`presets/profiles/gpt-6x.md` 源文件、`build-profiles.mjs` 的 `NAMES` 条目、`profiles.dat` 中的封印条目（已按源重新生成，现为 3 档 `ds4.1f` / `stealth` / `redteam-max` + boost 尾块）、工作台 `client.js` 的 `PROFILE_META` 条目与 About 页兜底文案、`profile-switch` 检查的档位断言；README / README.en / AGENTS.md 的「四档」表述同步改为三档。
+- 已把 `gpt-6x` 设为当前档位的安装：`getActiveProfileId()` 因目录中不再有该 id 自动回落到 `ds4.1f`；`POST /api/helmd/profile {"id":"gpt-6x"}` 现在按未知档位拒绝（`unknown profile`）。
+
 ## [0.7.1] — 2026-11-29（fix：宿主提示词契约与会话状态修复）
 
 ### 修复

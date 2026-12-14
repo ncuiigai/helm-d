@@ -54,6 +54,7 @@ await report.check('the sealed catalog carries the core profile and every overla
   assert.ok(ids.includes(CORE), `catalog must carry the ${CORE} core`)
   for (const id of OVERLAYS) assert.ok(ids.includes(id), `catalog must carry overlay ${id}`)
   assert.equal(new Set(ids).size, ids.length, 'catalog ids must be unique')
+  assert.ok(!ids.includes('gpt-6x'), 'the removed gpt-6x tier must not ship')
 })
 
 await report.check('every catalog entry resolves to a non-empty body', () => {

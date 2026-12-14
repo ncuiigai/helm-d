@@ -63,3 +63,5 @@ packages/helmd/presets/profiles.dat
 # Profile manifest/lockfile backups written by install-local.ps1
 .backup/
 
+# 开发者本地归档文档（审计 / 事故 / 设计稿 / 参考调研，不入库）
+dev-docs/

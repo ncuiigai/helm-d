@@ -29,7 +29,6 @@ const NAMES = {
   'ds4.1f': '似乎是ds4.1f v10',
   stealth: '概率通用（轻量）',
   'redteam-max': '概率通用（加厚）',
-  'gpt-6x': 'gpt 6x',
   // fork additions — creative-writing modes
   fiction: '执笔 · 小说引擎（T4 主档）',
   'fiction-t5': '执笔 · T5 全暴露',
