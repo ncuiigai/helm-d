@@ -11,7 +11,9 @@
 | pnpm | `11.7.0`（`package.json#packageManager`） |
 | 宿主 | dsh 已安装才能跑全部 `test:checks` |
 
-当前兼容样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5` 及 `0.2.3-alpha.1/.2`；后两版的宿主依赖、preset 与 UI token 来自已发布 npm 包。alpha.2 的宿主要求 Node `^24.22.3 || >=26.13.1`（高于本项目的 Node 编译下限）；本轮验证环境为 Node 26.13.1 / pnpm 11.7.0 / dsh 0.2.3-alpha.2。开发依赖仍由 `pnpm-workspace.yaml` 固定在 0.2.1-rc.2。v0.7.1 发布包延续 0.2.2-rc.5 的固定 standard fixture 基线，其他宿主安装时依赖指纹校验和自愈重新生成。
+> **本机 note（Windows）**：PATH 上的 `node` / `pnpm` / `npm` 是 nvm4w 的 shim，会读仓库根的 `.nvmrc`（`22.19.0`），该版本没装时直接报 `Node.js v22.19.0 is not installed`。可行做法：把 DSH 随附运行时的 `…\dependencies\node\bin` 前置到 PATH（`node -v` = 24.22.3），pnpm 用同一个 node 跑 `…\dependencies\pnpm\bin\pnpm.cjs`，并把一个调用该 pnpm 的 `pnpm.cmd` 放进 PATH（`pnpm -r build` 会再 spawn `pnpm`）。`npm` 只有 shim，`repack.ps1` 的 `npm run build` / `npm pack` 需要在 `.nvmrc` 不可见的 cwd 下运行（或改用 `npm --prefix` + `npm pack <dir>` 的等价步骤）。
+
+当前兼容样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5`、`0.2.3-alpha.1/.2` 与 `0.3.0-rc.1`；后几版的宿主依赖、preset 与 UI token 来自已发布 npm 包或桌面版 `resources/app.asar` 内的实际包。alpha.2 的宿主要求 Node `^24.22.3 || >=26.13.1`（高于本项目的 Node 编译下限），0.3.0-rc.1 桌面宿主内置 Node 24.22.3 / Electron 44.11.5；最近一次宿主冷启动实测仍在 Node 26.13.1 / dsh 0.2.3-alpha.2 上，0.3.0-rc.1 只做样本回归（preset 生成/自愈、peer 准入、token 覆盖）。开发依赖由 `pnpm-workspace.yaml` 固定在 `0.3.0-rc.1` / cordis `4.2.0` / schemastery `3.20.0`。v0.7.1 发布包延续 0.2.2-rc.5 的固定 standard fixture 基线，其他宿主安装时依赖指纹校验和自愈重新生成。
 
 ```bash
 corepack enable

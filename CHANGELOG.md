@@ -11,6 +11,21 @@
 
 ## [Unreleased]
 
+### 兼容
+
+- 适配 DSH `0.3.0-rc.1`：`packages/helmd` 的 peer/dev 区间追加 `>=0.3.0-rc.1 <0.3.0`（0.3.0 正式版仍被排除）、cordis 追加 `>=4.2.0 <4.3.0-0`、schemastery 追加 `>=3.20.0 <3.21.0-0`；`packages/{router,toolbox,skill-*}` 的 `dsh-tools` 同步收尾段，全仓库一致。
+- 宿主兼容样本（`scripts/checks/fixtures/dsh-host-manifest.json`）新增 `0.3.0-rc.1`：siblings `0.3.0-rc.1`、cordis `~4.2.0`（floor/resolved 4.2.0）、schemastery `~3.20.0`（3.20.0），并提交 `host-standard-c218f397bd59.patch.yml` 与 `host-tokens-c7f60a7c3bc9.css` 两份 fixture。该版 UI token 声明已全部移到 `dsh-client-ui-theme/lib/client.js`，css 产物里不再有 `--dsw-*`。
+- `peer-range.check` 的排除断言随新上界扩展（`0.3.0-0` / `0.3.0` / `0.3.1-rc.1` / `0.4.0` 仍被拒），fixture 哈希与 token 契约校验覆盖新样本，并新增“cordis / schemastery 不得准入下一 major”的断言。
+- 编译期 cohort 由 `0.2.1-rc.2` / cordis 4.0.4 / schemastery 3.18.4 升到 `0.3.0-rc.1` / cordis 4.2.0 / schemastery 3.20.0（`overrides` 与 `minimumReleaseAgeExclude` 同步）。
+- `preset.generated.patch.yml` 按宿主 `0.3.0-rc.1` 的 standard 重新生成（指纹 `c218f397bd59…`）：行集合随宿主变化——新增 `tool-cordis`、`tool-office` → `tool-document`、`tool-fs` 不再带 `applyPatch: false`。
+
+### 验证与边界
+
+- `pnpm install` / `pnpm build` / `pnpm typecheck` 通过；`pnpm test:checks` 43 项中 35 PASS、8 SKIP（`advisory-ledger-dir`、`advisory-stats`、`bootstrap-anchor`、`host-prompt-contract`、`preset-heal`、`prompt-assembly`、`route-signals`、`session-log`——本机只有桌面版宿主，npm/PATH 探测看不到它），0 FAILED。
+- 桌面 asar fixture `scripts/checks/fixtures/desktop-app.asar` 随之重建：用产品同款 `@electron/asar 4.3.1` 把 `dsh/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml` 换成 `0.3.0-rc.1` 的 standard，`host-asar` 的「自锚定宿主 + 发布产物指纹一致」断言才有意义（此前该快照钉在 0.2.2-rc.5，加新样本后 `newest` 指针与快照会对不上）。
+- `0.3.0-rc.1` 只做样本回归（peer 准入、preset 生成与跨宿主自愈、token 契约）；未在隔离 profile 安装发布包、未冷启动、未跑真实模型任务，也未在真机 Web 前端目视工作台 UI。
+- `client.js` 的注册形态未改动：`sidebar.right.pane.tab` / `.title` 仍存在，契约新增的 `hookContext` / `inject` 是附加项，宿主内 `dsh-client-ui-plan` 同样只传 `{name, key, locale}`。
+
 ## [0.7.2-fork.1] — 2026-12-03（fork：合并上游 0.7.1）
 
 ### 合并
