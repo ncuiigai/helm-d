@@ -78,6 +78,10 @@ function parsePromoteOn(value: unknown): string[] {
   throw new TypeError(`${name}: promoteOn must be one of "tool-call", "assistant-message", "either"; got ${JSON.stringify(value)}`)
 }
 
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
 export function applyBootstrapFilter(ctx: Context, config: BootstrapConfig = {}): void {
   // Escape hatch for profiles where the plugin mounts at HOST scope (headless,
   // automation rigs): the promotion listener is scope-keyed to the mounting
@@ -160,9 +164,106 @@ export function applyBootstrapFilter(ctx: Context, config: BootstrapConfig = {})
     host.on('dispose', cleanup)
   }
 
+  // dsh 0.3.0 removed ToolsService.resolve. The tool plan is now captured from
+  // ctx.tools.getAll(agent) at the start of every step, so the first-step gate
+  // has to live in the Agent's own scope: restrict({ allow }) the inherited
+  // tools there, and lift that restriction once a promotion event is logged.
+  const modern = host.tools as unknown as {
+    restrict?: (filter: { allow?: readonly string[]; deny?: readonly string[] }) => () => void
+    getAll?: (scope?: unknown) => readonly { name?: string }[]
+  } | undefined
+  let adoptAgent: ((agent: AgentLike) => void) | undefined
+  if (typeof modern?.restrict === 'function' && typeof modern?.getAll === 'function') {
+    interface ScopedAgent extends AgentLike {
+      ctx?: { tools?: { restrict?: (filter: { allow?: readonly string[] }) => () => void } }
+    }
+    const restricted = new Map<ScopedAgent, () => void>()
+    const tracked = new Set<ScopedAgent>()
+
+    const lift = (agent: ScopedAgent): void => {
+      const dispose = restricted.get(agent)
+      if (dispose === undefined) return
+      restricted.delete(agent)
+      try { dispose() } catch (error) {
+        warnCatalogGuard(`${name}: could not lift the bootstrap tool restriction: ${describeError(error)}`)
+      }
+    }
+
+    const restrictToBootstrap = (agent: ScopedAgent): void => {
+      if (restricted.has(agent) || isPromoted(agent)) return
+      let available: string[]
+      try {
+        available = modern.getAll!(agent).map(tool => String(tool?.name ?? ''))
+      } catch (error) {
+        warnCatalogGuard(`${name}: could not read the Agent tool catalog: ${describeError(error)} — bootstrap disabled, full catalog exposed`)
+        return
+      }
+      const selectedShells = shellTools.filter(tool => available.includes(tool))
+      const missingCommon = commonTools.filter(tool => !available.includes(tool))
+      if (selectedShells.length !== 1 || missingCommon.length > 0) {
+        warnCatalogGuard(
+          `${name}: expected exactly one bootstrap shell and every common tool; `
+          + `shells=${JSON.stringify(selectedShells)}, missing=${JSON.stringify(missingCommon)} — `
+          + 'bootstrap disabled, full catalog exposed',
+        )
+        return
+      }
+      try {
+        const dispose = agent.ctx?.tools?.restrict?.({ allow: [...selectedShells, ...commonTools] })
+        if (typeof dispose === 'function') restricted.set(agent, dispose)
+      } catch (error) {
+        warnCatalogGuard(`${name}: could not restrict the Agent tool catalog: ${describeError(error)} — bootstrap disabled, full catalog exposed`)
+      }
+    }
+
+    adoptAgent = (agent) => {
+      const scoped = agent as ScopedAgent
+      tracked.add(scoped)
+      if (isPromoted(scoped)) lift(scoped)
+      else restrictToBootstrap(scoped)
+    }
+
+    host.on('agent/created', ({ agent }) => { if (agent) adoptAgent?.(agent) })
+
+    // session/event is dispatched on an unscoped carrier, so a preset-scoped
+    // listener would miss it. Listen from the root and act only on tracked
+    // Agents: the restriction must be gone before the next ToolStep.capture.
+    const root = (ctx as unknown as Record<symbol, unknown>)[Symbol.for('cordis.root')] as
+      | { on?: (name: string, callback: (session: { id?: string }, event: { type?: string }) => void) => unknown }
+      | undefined
+    if (typeof root?.on === 'function') {
+      const off = root.on('session/event', (session, event) => {
+        try {
+          if (typeof event?.type !== 'string' || !promoteEvents.includes(event.type)) return
+          const id = session?.id
+          if (id === undefined) return
+          for (const agent of tracked) {
+            if ((agent.id ?? agent.session?.id) !== id) continue
+            if (!isPromoted(agent)) promoted.add(id)
+            lift(agent)
+            break
+          }
+        } catch (error) {
+          warnCatalogGuard(`${name}: bootstrap promotion handling failed: ${describeError(error)}`)
+        }
+      })
+      if (typeof off === 'function') ctx.effect(() => off as () => void, 'helmd bootstrap session-event promotion')
+    }
+
+    ctx.effect(() => () => {
+      for (const dispose of restricted.values()) {
+        try { dispose() } catch { /* the Agent scope may already be gone */ }
+      }
+      restricted.clear()
+      tracked.clear()
+    }, 'helmd bootstrap tool restriction cleanup')
+  }
+
   registerAssemblyListener(ctx, {
     before(context) {
-      if (context.agent) ownedAgents.add(context.agent)
+      if (!context.agent) return
+      ownedAgents.add(context.agent)
+      adoptAgent?.(context.agent)
     },
     // Downstream errors propagate untouched; only this filter's own logic is guarded.
     after(assembled, context) {

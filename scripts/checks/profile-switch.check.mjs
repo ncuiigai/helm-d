@@ -134,12 +134,16 @@ if (hostCordis !== null && hostPrompt !== null && existsSync(hostCordis) && exis
   const { SystemPrompt } = await import(pathToFileURL(hostPrompt).href)
   const rendered = async (context) => {
     const assembly = await context.systemPrompt.assemble({})
-    return assembly.sections.map((section) => section.text).join('\n\n')
+    // rc.2 keeps empty persona prefix/suffix sections in the assembly; renderPrompt
+    // omits empty text, so the equality assertion compares the same visible text.
+    return assembly.sections.map((section) => section.text).filter((text) => text.length > 0).join('\n\n')
   }
   const liveCtx = new Context()
   // Construct the registry directly: newer hosts inject admission services when
   // mounted as a plugin. These checks use no session and need only the registry.
-  new SystemPrompt(liveCtx, { includeHarnessIdentity: false, includeRuntimeContext: false })
+  // 0.3.0's SystemPrompt config requires volatile persona prefix/suffix refs (the
+  // plugin runtime provides them from config); an empty literal is enough here.
+  new SystemPrompt(liveCtx, { includeHarnessIdentity: false, includeRuntimeContext: false, personaPrefix: { get: () => '' }, personaSuffix: { get: () => '' } })
 
   await report.check('the real host registry renders the default profile on the first assembly', async () => {
     gate.installPersona(liveCtx)

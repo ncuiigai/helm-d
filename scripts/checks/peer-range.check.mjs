@@ -1,5 +1,5 @@
 // Subject: the plugin's peer ranges must admit every published dsh host in the
-// supported interval — through 0.2.2-rc.5, 0.2.3-alpha.1/.2 and 0.3.0-rc.1 — under BOTH
+// supported interval — through 0.2.2-rc.5, 0.2.3-alpha.1/.2 and 0.3.0-rc.1/.2 — under BOTH
 // semver semantics,
 // because the host's compatibility verdict (dsh-app-boot's
 // evaluatePluginCompatibility) could not be read locally: node-semver's default
@@ -61,7 +61,7 @@ await report.check('cordis / schemastery peers admit every version a host tree c
 
 await report.check('versions beyond the interval stay excluded under both semantics', () => {
   const range = pkg.peerDependencies['@deepseek-ai/dsh-settings']
-  // 0.3.0-rc.1 is admitted by the last segment (`>=0.3.0-rc.1 <0.3.0`); the 0.3.0
+  // 0.3.0-rc.1/.2 are admitted by the last segment (`>=0.3.0-rc.1 <0.3.0`); the 0.3.0
   // release itself and every later tuple stay out, as does anything older than
   // the first admitted 0.3.0 prerelease.
   for (const version of ['0.2.3-alpha.3', '0.2.3-rc.1', '0.2.3-0', '0.2.3', '0.3.0-0', '0.3.0', '0.3.1-rc.1', '0.4.0']) {
@@ -73,8 +73,8 @@ await report.check('versions beyond the interval stay excluded under both semant
 })
 
 await report.check('newer host standards are sourced from published bytes and have distinct fingerprints', () => {
-  const newer = manifest.hosts.filter((host) => host.version.startsWith('0.2.3-alpha.') || host.version === '0.3.0-rc.1')
-  assert.deepEqual(newer.map((host) => host.version), ['0.2.3-alpha.1', '0.2.3-alpha.2', '0.3.0-rc.1'])
+  const newer = manifest.hosts.filter((host) => host.version.startsWith('0.2.3-alpha.') || host.version.startsWith('0.3.0-rc.'))
+  assert.deepEqual(newer.map((host) => host.version), ['0.2.3-alpha.1', '0.2.3-alpha.2', '0.3.0-rc.1', '0.3.0-rc.2'])
   for (const host of newer) {
     const text = readFileSync(join(import.meta.dirname, 'fixtures', host.standard.fixture), 'utf8')
     assert.equal(createHash('sha256').update(text).digest('hex'), host.standard.sha256)
@@ -85,7 +85,7 @@ await report.check('newer host standards are sourced from published bytes and ha
 })
 
 await report.check('every newer host generation carries a committed token contract', () => {
-  const newer = manifest.hosts.filter((host) => host.version.startsWith('0.2.3-alpha.') || host.version === '0.3.0-rc.1')
+  const newer = manifest.hosts.filter((host) => host.version.startsWith('0.2.3-alpha.') || host.version.startsWith('0.3.0-rc.'))
   for (const host of newer) {
     // `tokens.sha256` is the digest of the concatenated SOURCE files (css bundle
     // plus theme client), which cannot be re-derived from the extracted fixture;
@@ -95,7 +95,7 @@ await report.check('every newer host generation carries a committed token contra
     const declarations = text.split('\n').filter((line) => line.startsWith('--dsw-'))
     assert.ok(declarations.length > 100, `${host.tokens.fixture} looks truncated (${declarations.length} declarations)`)
     assert.deepEqual(declarations, [...new Set(declarations)].sort(), `${host.tokens.fixture} must be sorted and deduplicated`)
-    if (host.version === '0.3.0-rc.1') {
+    if (host.version.startsWith('0.3.0-rc.')) {
       const own = createHash('sha256').update(text, 'utf8').digest('hex')
       assert.equal(host.tokens.fixture, `host-tokens-${own.slice(0, 12)}.css`, 'the token fixture is named by its own content digest')
     }

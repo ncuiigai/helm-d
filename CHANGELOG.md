@@ -9,7 +9,7 @@
 > - `v0.1.4` 从未创建（tag / release / 本日志均无），版本线从 0.1.3 直接到 0.1.5。
 > - 2026-11-02 仓库公开历史被压平为单个"初始提交（历史归档）"提交，0.5.2 及更早的 tag 均指向该提交；这些版本的条目日期取自原私有历史，**不可再经 git 核验**，以 GitHub Releases 页面的 `published_at` 为准。
 
-## [Unreleased]
+## [0.7.2-fork.2] — 2026-12-14（DSH 0.3.0-rc.2 兼容 + 首轮工具限制修复）
 
 ### 兼容
 
@@ -25,6 +25,18 @@
 - 桌面 asar fixture `scripts/checks/fixtures/desktop-app.asar` 随之重建：用产品同款 `@electron/asar 4.3.1` 把 `dsh/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml` 换成 `0.3.0-rc.1` 的 standard，`host-asar` 的「自锚定宿主 + 发布产物指纹一致」断言才有意义（此前该快照钉在 0.2.2-rc.5，加新样本后 `newest` 指针与快照会对不上）。
 - `0.3.0-rc.1` 只做样本回归（peer 准入、preset 生成与跨宿主自愈、token 契约）；未在隔离 profile 安装发布包、未冷启动、未跑真实模型任务，也未在真机 Web 前端目视工作台 UI。
 - `client.js` 的注册形态未改动：`sidebar.right.pane.tab` / `.title` 仍存在，契约新增的 `hookContext` / `inject` 是附加项，宿主内 `dsh-client-ui-plan` 同样只传 `{name, key, locale}`。
+
+### 兼容（DSH 0.3.0-rc.2）
+
+- 同步上游 `main`（`b60e947` Update README.md）到 `fiction-mode`，并把上一轮 0.3.0-rc.1 适配改动提交（58a17b6）。
+- 适配 DSH `0.3.0-rc.2`（npm `latest`）：宿主 `standard` 指纹、token 源哈希、cordis 4.2.0 / schemastery 3.20.0 与 rc.1 相同，复用同一对 fixture；宿主 manifest 新增 rc.2 条目（23 个宿主样本），`peer-range.check` 的 newer-host 过滤改为 `0.3.0-rc.*`。编译期 cohort 由 `0.3.0-rc.1` 升到 `0.3.0-rc.2`（`overrides` / `minimumReleaseAgeExclude` / lockfile）。
+- 修复 0.3.0 的首轮工具限制：`ToolsService.resolve` 已在 0.3.0 移除，旧包装路径失效；新路径在 Agent 自己的 scope 调用 `agent.ctx.tools.restrict({ allow })`（只放行平台 shell + `read` / `route_task` / `read_reference`），收到 `tool/call` 或 `assistant/message` 的 promotion 事件后解除，子代理不受限，插件卸载时清理；旧宿主仍走 `tools.resolve` + assembly 过滤。
+- 宿主含缝检查适配 0.3.0 宿主 API：host-prompt-contract 的 Session/SystemPrompt 夹具改走 `Session.fromData` + ArraySessionData 与 volatile persona 配置，并新增 0.3.0 per-Agent `tools.restrict` 断言；session-log 检查补 Session 新构造；profile-switch 的真实 SystemPrompt 构造补 personaPrefix/Suffix，对比时过滤空段。
+
+### 验证与边界（0.3.0-rc.2）
+
+- `pnpm install --frozen-lockfile` / `pnpm build` / `pnpm typecheck` 通过；无宿主 `pnpm test:checks` 为 43 项中 35 PASS / 8 SKIP（同前）。把桌面 asar 的 0.3.0-rc.2 宿主包解到临时目录并设 `DSH_NODE_MODULES` 后，43 项全 PASS（含 8 项 host-seam，host-prompt-contract 已实际执行）。
+- 边界：未在隔离 profile 重新冷启动，未跑真实模型任务；`ui-tokens` 的 installed-host 层仍因不在 npm 全局路径而跳过（fixture 层覆盖 rc.2）。
 
 ## [0.7.2-fork.1] — 2026-12-03（fork：合并上游 0.7.1）
 

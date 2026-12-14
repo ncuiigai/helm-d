@@ -18,14 +18,34 @@ try {
   ;({ ToolsService } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-tools'))))
   ;({ Context } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/cordis'))))
 } catch (error) { skip('host-prompt-contract', `host services unavailable: ${error.message}`) }
-if (typeof SystemPrompt.prototype.systemUpdates !== 'function' || typeof ToolsService.prototype.resolve !== 'function') {
-  skip('host-prompt-contract', 'installed host predates section admission / tool resolution; legacy paths covered separately')
+if (typeof SystemPrompt.prototype.systemUpdates !== 'function') {
+  skip('host-prompt-contract', 'installed host predates section admission; legacy paths covered separately')
 }
+const legacyToolResolution = typeof ToolsService.prototype.resolve === 'function'
 const home = mkdtempSync(join(tmpdir(), 'helmd-host-contract-'))
 process.env.DSH_HOME = home
 process.env.HELMD_TOOLS_DIR = join(home, 'ledger')
 const built = name => import(pathToFileURL(join(distDir, name + '.js')))
-const { Session } = await import(pathToFileURL(entry))
+const hostSessionModule = await import(pathToFileURL(entry))
+let Session = hostSessionModule.Session
+let makeSession = rawId => Session.create(rawId)
+if (typeof Session?.create !== 'function') {
+  // 0.2.3-alpha.3 moved Session to dsh-session-store and construction to
+  // Session.fromData over SessionData. A detached ArraySessionData with an
+  // inert state service is enough for the prompt contract (no store, no disk).
+  const store = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-session-store')))
+  const dataMod = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-session-data')))
+  Session = store.Session
+  makeSession = rawId => {
+    const id = hostSessionModule.SessionId(rawId)
+    const header = hostSessionModule.buildSessionHeader(id)
+    const log = hostSessionModule.checkSessionLog(id, header, undefined, undefined, 'create')
+    const stub = { getState: () => undefined, getStates: () => ({ asOfSeq: -1, states: {}, meta: {} }) }
+    return Session.fromData(new dataMod.ArraySessionData(log, stub), { mode: 'create' })
+  }
+}
+const { createVolatile } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/cosmokit')))
+const promptConfig = { includeHarnessIdentity: false, personaPrefix: createVolatile(''), personaSuffix: createVolatile('') }
 const { createMessage } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-llm')))
 const cases = await built('case')
 const { registerCaseContext } = await built('case-context')
@@ -45,11 +65,11 @@ function claimed(text) {
 }
 function harness(id, events = []) {
   const ctx = new Context()
-  const prompt = new SystemPrompt(ctx, { includeHarnessIdentity: false })
+  const prompt = new SystemPrompt(ctx, promptConfig)
   // Only projection persistence is replaced. Assembly and admission remain host code.
   let state = { sections: [], complete: false, needsRebuild: false }
   prompt.admission = { stateOf: () => state }
-  const session = Session.create('contract-' + id)
+  const session = makeSession('contract-' + id)
   session.append('turn/start', { turn: 1 })
   session.append('step/start', { turn: 1, step: 1 })
   const agent = { id, session: { id, snapshotEvents: () => events } }
@@ -127,53 +147,106 @@ try {
     assert.ok(effective === undefined || effective.text === '')
   })
 
-  await report.check('real tool resolution restricts only the owner, promotes, propagates failures and disposes safely', async () => {
-    const ctx = new Context()
-    const prompt = new SystemPrompt(ctx, { includeHarnessIdentity: false })
-    const tools = new ToolsService(ctx)
-    const names = ['pwsh', 'read', 'route_task', 'read_reference', 'glob']
-    for (const name of names) tools.register({ name, description: name, parameters: {}, output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] }, execute: async () => 'ok' })
-    tools.setExecutor({ describe: defs => ({ schemas: defs.map(d => ({ name: d.name, description: d.description, parameters: { type: 'object', properties: {} } })) }) })
-    const raw = tools[Symbol.for('cordis.original')] ?? tools
-    const original = raw.resolve
-    const mount = () => {
-      const handlers = new Map()
-      applyBootstrapFilter({ tools: ctx.tools, on: (name, callback) => { const list = handlers.get(name) ?? []; list.push(callback); handlers.set(name, list) } }, { shellTools: ['pwsh'], commonTools: ['read', 'route_task', 'read_reference'], promoteOn: 'either' })
-      return (name, payload) => { for (const callback of handlers.get(name) ?? []) callback(payload) }
-    }
-    const first = mount()
-    const second = mount()
-    const events = []
-    const owner = { id: 'tool-owner', session: { id: 'tool-owner', snapshotEvents: () => events } }
-    const other = { id: 'other', session: { snapshotEvents: () => [] } }
-    first('agent/created', { agent: owner })
-    const signal = new AbortController().signal
-    const selection = await tools.resolve({ agent: owner, signal })
-    const assembled = await prompt.assemble({ scope: owner, agent: owner, toolSet: selection })
-    assert.deepEqual(new Set(assembled.tools.map(t => t.name)), new Set(names.filter(n => n !== 'glob')))
-    const unrelated = await tools.resolve({ agent: other, signal })
-    assert.equal(unrelated.view(other).size, names.length)
-    assert.equal(selection.view(other).size, 0, 'selection must retain its original scope boundary')
-    const child = { id: 'child', session: { header: { delegationDepth: 1 }, snapshotEvents: () => [] } }
-    first('agent/created', { agent: child })
-    const childSelection = await tools.resolve({ agent: child, signal })
-    assert.equal(childSelection.view(child).size, names.length)
-    childSelection.dispose()
-    second('dispose')
-    assert.notEqual(raw.resolve, original, 'disposing another mount must keep the owner filter')
-    events.push({ type: 'tool/call', data: { name: 'read_reference', arguments: '{}' } })
-    const promoted = await tools.resolve({ agent: owner, signal })
-    assert.equal(promoted.view(owner).size, names.length)
-    selection.dispose()
-    assert.equal(selection.view(owner).size, 0)
-    const aborted = new AbortController()
-    aborted.abort(new Error('audit cancellation'))
-    await assert.rejects(() => tools.resolve({ agent: owner, signal: aborted.signal }), /audit cancellation/)
-    first('dispose')
-    assert.equal(raw.resolve, original)
-    promoted.dispose()
-    unrelated.dispose()
-  })
+  if (legacyToolResolution) {
+    await report.check('real tool resolution restricts only the owner, promotes, propagates failures and disposes safely', async () => {
+      const ctx = new Context()
+      const prompt = new SystemPrompt(ctx, promptConfig)
+      const tools = new ToolsService(ctx)
+      const names = ['pwsh', 'read', 'route_task', 'read_reference', 'glob']
+      for (const name of names) tools.register({ name, description: name, parameters: {}, output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] }, execute: async () => 'ok' })
+      tools.setExecutor({ describe: defs => ({ schemas: defs.map(d => ({ name: d.name, description: d.description, parameters: { type: 'object', properties: {} } })) }) })
+      const raw = tools[Symbol.for('cordis.original')] ?? tools
+      const original = raw.resolve
+      const mount = () => {
+        const handlers = new Map()
+        applyBootstrapFilter({ tools: ctx.tools, on: (name, callback) => { const list = handlers.get(name) ?? []; list.push(callback); handlers.set(name, list) } }, { shellTools: ['pwsh'], commonTools: ['read', 'route_task', 'read_reference'], promoteOn: 'either' })
+        return (name, payload) => { for (const callback of handlers.get(name) ?? []) callback(payload) }
+      }
+      const first = mount()
+      const second = mount()
+      const events = []
+      const owner = { id: 'tool-owner', session: { id: 'tool-owner', snapshotEvents: () => events } }
+      const other = { id: 'other', session: { snapshotEvents: () => [] } }
+      first('agent/created', { agent: owner })
+      const signal = new AbortController().signal
+      const selection = await tools.resolve({ agent: owner, signal })
+      const assembled = await prompt.assemble({ scope: owner, agent: owner, toolSet: selection })
+      assert.deepEqual(new Set(assembled.tools.map(t => t.name)), new Set(names.filter(n => n !== 'glob')))
+      const unrelated = await tools.resolve({ agent: other, signal })
+      assert.equal(unrelated.view(other).size, names.length)
+      assert.equal(selection.view(other).size, 0, 'selection must retain its original scope boundary')
+      const child = { id: 'child', session: { header: { delegationDepth: 1 }, snapshotEvents: () => [] } }
+      first('agent/created', { agent: child })
+      const childSelection = await tools.resolve({ agent: child, signal })
+      assert.equal(childSelection.view(child).size, names.length)
+      childSelection.dispose()
+      second('dispose')
+      assert.notEqual(raw.resolve, original, 'disposing another mount must keep the owner filter')
+      events.push({ type: 'tool/call', data: { name: 'read_reference', arguments: '{}' } })
+      const promoted = await tools.resolve({ agent: owner, signal })
+      assert.equal(promoted.view(owner).size, names.length)
+      selection.dispose()
+      assert.equal(selection.view(owner).size, 0)
+      const aborted = new AbortController()
+      aborted.abort(new Error('audit cancellation'))
+      await assert.rejects(() => tools.resolve({ agent: owner, signal: aborted.signal }), /audit cancellation/)
+      first('dispose')
+      assert.equal(raw.resolve, original)
+      promoted.dispose()
+      unrelated.dispose()
+    })
+  } else {
+    await report.check('0.3.0 per-Agent tool restriction anchors, promotes, stays scoped and disposes', async () => {
+      const ctx = new Context()
+      const prompt = new SystemPrompt(ctx, promptConfig)
+      const tools = new ToolsService(ctx)
+      const { NativeToolRegistry } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-tool-registry-native')))
+      const { createScope, scopeTarget } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-scope')))
+      tools.setRoot(new NativeToolRegistry())
+      const names = ['pwsh', 'read', 'route_task', 'read_reference', 'glob']
+      for (const name of names) tools.register({ name, description: name, parameters: {}, output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] }, execute: async () => 'ok' })
+
+      const genKey = {}
+      const gen = createScope(ctx, genKey)
+      applyBootstrapFilter(gen.ctx, { shellTools: ['pwsh'], commonTools: ['read', 'route_task', 'read_reference'], promoteOn: 'either' })
+      const namesOf = agent => tools.getAll(agent).map(tool => tool.name).sort()
+      const full = [...names].sort()
+      const boot = ['pwsh', 'read', 'route_task', 'read_reference'].sort()
+
+      const events = []
+      const owner = { id: 'tool-owner', session: { id: 'tool-owner', snapshotEvents: () => events } }
+      const ownerScope = createScope(ctx, owner, { parent: genKey })
+      owner.ctx = ownerScope.ctx
+      await ctx.serial(scopeTarget(owner, owner), 'agent/created', { agent: owner })
+      assert.deepEqual(namesOf(owner), boot)
+      assert.deepEqual(namesOf(), full, 'the restriction must be scoped to that Agent only')
+
+      const other = { id: 'other', session: { id: 'other', snapshotEvents: () => [] } }
+      const otherScope = createScope(ctx, other, { parent: genKey })
+      other.ctx = otherScope.ctx
+      assert.deepEqual(namesOf(other), full, 'an unrelated Agent is not restricted')
+      await ctx.serial(scopeTarget(other, other), 'agent/created', { agent: other })
+      assert.deepEqual(namesOf(other), boot, 'another Agent created in the same preset is anchored too')
+
+      const child = { id: 'child', session: { id: 'child', header: { delegationDepth: 1 }, snapshotEvents: () => [] } }
+      const childScope = createScope(ctx, child, { parent: genKey })
+      child.ctx = childScope.ctx
+      await ctx.serial(scopeTarget(child, child), 'agent/created', { agent: child })
+      assert.deepEqual(namesOf(child), full, 'a subagent child keeps the full catalog')
+
+      events.push({ type: 'tool/call', data: { name: 'read_reference', arguments: '{}' } })
+      ctx.emit('session/event', owner.session, { type: 'tool/call' })
+      assert.deepEqual(namesOf(owner), full, 'a promotion event lifts this Agent restriction')
+
+      const late = { id: 'late', session: { id: 'late', snapshotEvents: () => [] } }
+      const lateScope = createScope(ctx, late, { parent: genKey })
+      late.ctx = lateScope.ctx
+      await ctx.serial(scopeTarget(late, late), 'agent/created', { agent: late })
+      assert.deepEqual(namesOf(late), boot)
+      await gen.dispose()
+      assert.deepEqual(namesOf(late), full, 'disposing the plugin context removes its restrictions')
+    })
+  }
 } finally {
   const target = join(tmpdir(), home.slice(dirname(home).length + 1))
   assert.equal(target, home)
