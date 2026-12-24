@@ -9,7 +9,7 @@
 
 **DeepSeek Harness 的破甲安全分析插件。**
 
-14 个编排工具 · 353 篇参考正文 + 9 个索引 · 证据链入链 · 三档破甲 + 三档创作写作热切换
+14 个编排工具 · 379 篇参考正文 + 9 个索引 · 证据链入链 · 三档破甲 + 三档创作写作热切换
 
 [![Release](https://img.shields.io/github/v/release/ncuiigai/helm-d?style=flat-square&label=release)](https://github.com/ncuiigai/helm-d/releases)
 [![Stars](https://img.shields.io/github/stars/ncuiigai/helm-d?style=flat-square&logo=github&label=stars)](https://github.com/ncuiigai/helm-d/stargazers)
@@ -60,7 +60,7 @@ helm-d 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) �
 
 - **14 个编排工具**：Case 生命周期、路由/参考和外部专业工具目录；不内置领域分析或主动探测执行器。
 - **证据链**：工具输出自动落 `evidence/`，结论必须引用 E 编号和可复现的 `repro_cmd`。
-- **按需知识**：353 篇参考正文 + 9 个索引由 `read_reference` 读取，不塞进 system prompt。
+- **按需知识**：379 篇参考正文 + 9 个索引由 `read_reference` 读取，不塞进 system prompt。
 - **三档破甲**：ds4.1f / stealth / redteam-max，工作台一键热切换，下一次模型调用生效。
 - **三档创作写作（fork）**：fiction（默认）/ fiction-t5 / fiction-t2，同样可热切换。
 
@@ -71,7 +71,7 @@ helm-d 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) �
 **前提**：Node >= 22.19，已安装 [`dsh`](https://github.com/deepseek-ai/deepseek-harness) CLI。
 
 ```bash
-dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.3-fork.1/helm-d.tgz
+dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.4-fork.1/helm-d.tgz
 dsh web
 ```
 
@@ -108,7 +108,7 @@ begin_case(goal, samples)
 | **六域参考与外部工具** | Android、Web、Native、Protocol、Malware、AI-Security 的方法文档与外部专业工具发现；插件不内置专业分析器 |
 | **Case 与证据链** | 磁盘工作区 + 自动入链 + E 编号校验 + `repro_cmd` 门禁；压缩上下文后 `case_status` 能从磁盘恢复 |
 | **三档破甲 + 三档创作写作** | 上游 ds4.1f / stealth / redteam-max + fork fiction / fiction-t5 / fiction-t2；`POST /api/helmd/profile` 原地重注册 persona section，无需重启 |
-| **按需参考** | 353 篇正文 + 9 个索引，`skill_catalog` 路由、`read_reference` 按需读取，不占 system prompt |
+| **按需参考** | 379 篇正文 + 9 个索引，`skill_catalog` 路由、`read_reference` 按需读取，不占 system prompt |
 | **自主状态包** | `case_status` 返回假设链、findings、证据、dead ends、匹配 playbook、下一步建议 |
 | **工作台** | 破甲 / Case / 工具 / 拦截 / 设置 / 关于六个 tab，侧边栏入口，数据走 `/api/helmd/*` |
 
@@ -156,7 +156,7 @@ DSH 会话头部点 `helmd 工作台`，优先打开右侧栏（sidebar 不可�
 
 ## 参考资料
 
-353 篇正文 + 9 个索引在 [`references/`](packages/helmd/references/index.md)，包括 Android 脱壳与 Frida 模板、Web 漏洞 playbook、Native 壳识别与反逆向、Protocol 抓包与状态机、Malware IOC/YARA、AI-Security 提示注入、Evidence 报告模板。模型用 `read_reference` 按需读取，参考是弹药，不是硬规则。
+379 篇正文 + 9 个索引在 [`references/`](packages/helmd/references/index.md)，包括 Android 脱壳与 Frida 模板、Web 漏洞 playbook、Native 壳识别与反逆向、Protocol 抓包与状态机、Malware IOC/YARA、AI-Security 提示注入、Evidence 报告模板。模型用 `read_reference` 按需读取，参考是弹药，不是硬规则。
 
 ## 运行方式
 
@@ -206,20 +206,20 @@ DSH 会话头部点 `helmd 工作台`，优先打开右侧栏（sidebar 不可�
 
 | 项 | 要求 |
 |---|---|
-| DSH | `0.2.0-rc.1` – `0.2.2-rc.5` 区间内全部已发布版本，另适配 `0.2.3-alpha.1` / `.2` 与 `0.3.0-rc.1` / `.2`（样本覆盖 peer、preset、UI token；`0.2.3-alpha.2` 已验证隔离安装、冷启动、提示词组装及核心工具；`0.3.0-rc.1/.2` 已用真实宿主模块回归提示词契约与首轮工具限制，未冷启动；其他版本未逐一冷启动，真实模型任务未验证） |
+| DSH | `0.2.0-rc.1` – `0.2.2-rc.5` 区间内全部已发布版本，另含 `0.2.3-alpha.1`–`.4`、`0.3.0-alpha.1` / `rc.1` / `rc.2` 与 `0.4.0-alpha.1`（样本覆盖 peer、preset、UI token；`0.2.3-alpha.2` 已验证隔离安装、冷启动、提示词组装及核心工具；`0.3.0-rc.1/.2` 与 `0.4.0-alpha.1` 已用真实宿主模块回归提示词契约、首轮工具限制、profile/session 等检查，未冷启动；其他版本未逐一冷启动，真实模型任务未验证） |
 | Node | 插件 `>= 22.19.0`；DSH `0.2.3-alpha.1` 要求 `>= 24.9.0`，`.2` 要求 `^24.22.3 || >= 26.13.1` |
 | 平台 | Windows 用 `pwsh`；Linux / macOS 用 `bash`；WSL 通过 `wsl.exe` |
 
 ```bash
 # 更新：先卸载，再装目标版本（不要用 latest/download）
 dsh plugin --profile web remove @adwmc/helm-d
-dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.3-fork.1/helm-d.tgz
+dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.4-fork.1/helm-d.tgz
 
 # 卸载
 dsh plugin --profile web remove @adwmc/helm-d
 ```
 
-把 `v0.7.3-fork.1` 换成目标 Release 的 tag；不要用 `releases/latest/download/*` 作为 profile 依赖。
+把 `v0.7.4-fork.1` 换成目标 Release 的 tag；不要用 `releases/latest/download/*` 作为 profile 依赖。
 
 ## 文档
 

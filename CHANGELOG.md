@@ -9,6 +9,26 @@
 > - `v0.1.4` 从未创建（tag / release / 本日志均无），版本线从 0.1.3 直接到 0.1.5。
 > - 2026-11-02 仓库公开历史被压平为单个"初始提交（历史归档）"提交，0.5.2 及更早的 tag 均指向该提交；这些版本的条目日期取自原私有历史，**不可再经 git 核验**，以 GitHub Releases 页面的 `published_at` 为准。
 
+## [0.7.4-fork.1] — 2026-12-24（同步上游 v0.7.4 · 适配 DSH 0.4.0-alpha.1）
+
+### 同步上游
+
+- 合入 `upstream/main` 截至 `4a20a01`（v0.7.4）的 8 个提交：上游新增 `0.2.3-alpha.3/.4`、`0.3.0-alpha.1` 宿主样本与 token 契约、AI 安全参考扩库（正文 353 → 379、索引 9 份）、移除 `tool-wash`，并修复桌面运行时 asar 自愈、生成 preset 的 host entry realpath / skill-filesystem 目录解析。
+- 冲突处理保留 fork 的 fiction 档位与发布契约（`release.ps1`、单资产 `helm-d.tgz`、版本化 URL）；`bootstrap.ts` 以 `usesScopedToolService` 让新式 per-Agent 路径与上游 `rememberAgent` 旧路径互斥，避免 0.4 宿主上叠加两层工具限制；fork 的真实宿主检查（`host-prompt-contract` / `profile-switch`）保留并适配 0.4 的 `SystemPrompt.Config`（新增 volatile `toolOrder` 字段）。
+
+### 兼容（DSH `0.4.0-alpha.1`）
+
+- `packages/helmd` 的 `dsh-settings` / `dsh-tools` peer 与 dev 区间扩到 `>=0.4.0-alpha.1 <0.4.1-0`；`cordis` 追加 `>=4.2.2-alpha.3 <4.3.0-0`、`schemastery` 追加 `>=3.20.2-alpha.3 <3.21.0-0`；内嵌子包（router / toolbox / skill-*）的 `dsh-tools` 区间同步追加 0.4 段。
+- 宿主样本新增 `0.4.0-alpha.1`（27 个宿主）：`standard` snapshot `9319099c4137…`（127 行），tokens 源哈希 `e5166814ebb5…`（586 条声明，与 0.3.0 token 契约同内容，复用 `host-tokens-c7f60a7c3bc9.css`）；cordis `4.2.2-alpha.3`、schemastery `3.20.2-alpha.3`。
+- `preset.generated.patch.yml` 按 `0.4.0-alpha.1` standard 重新生成（相对 0.3.0-rc.2 版 +18/−28 行）。
+- `peer-range` 检查：排除样例改为 `0.4.1-alpha.1` / `0.4.1` / `0.5.0-*` 等区间外版本；新增 0.4 标准指纹、token 契约与 next-major 断言。
+
+### 验证与边界
+
+- 本地 Node 24.22.3 / pnpm 11.7.0：`pnpm install`（lockfile up to date）、`pnpm build`、`pnpm typecheck` 通过；`node packages/helmd/scripts/build-profiles.mjs` 生成六档 `profiles.dat`。
+- 把桌面版 `0.4.0-alpha.1` 宿主 `dsh/node_modules` 解到临时目录并设 `DSH_NODE_MODULES` 后，`node scripts/checks/run-all.mjs` 为 45/45 PASS（含 8 项 host-seam：advisory-ledger-dir、advisory-stats、bootstrap-anchor、host-prompt-contract、preset-heal、prompt-assembly、route-signals、session-log；0 FAILED / 0 SKIPPED）。
+- 边界：未在隔离 profile 安装新 tgz、未冷启动 DSH 桌面/CLI 验证加载与真实模型任务；`0.2.3-alpha.3/.4`、`0.3.0-alpha.1` 仅有上游样本回归，未逐一实测。
+
 ## [0.7.3-fork.1] — 2026-12-14（同步上游 c330465：移除 gpt-6x，固定 fork 发布契约）
 
 ### 同步上游

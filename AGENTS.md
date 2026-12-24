@@ -79,7 +79,7 @@
 
 ## 7. 可发现性（按需加载，不预先注入）
 
-- 领域方法、playbook、工具用法与决策树都在 `packages/helmd/references/`（353 篇正文 + 9 个索引）。
+- 领域方法、playbook、工具用法与决策树都在 `packages/helmd/references/`（379 篇正文 + 9 个索引）。
 - 需要具体技术、规则或工作流时，用 `skill_catalog` 选域、`read_reference` 读文档，而不是假设；索引是生成物，不要手改。
 - 按需读取，不把整本知识库塞进上下文，控 token。
 - 参考不替模型下结论；读完由模型自主判断是否适用、如何执行。
@@ -190,6 +190,6 @@
 ### 12.5 打包、发布与数据
 
 - **打包 / 发布**：唯一流程是 `scripts/release.ps1` → `scripts/release.ps1 -Publish`，由 tag push 触发 GitHub Actions Release workflow。版本是合法 SemVer（fork 用 `<upstream-base>-fork.<n>`），tag 等于 `v<version>`；标题 `helm-d v<version> (fork)`；每 tag 恰好一个资产 `helm-d.tgz`；本地不上传 tgz；发布后不得替换已上传 asset。完整契约与本地直接打包命令见 `docs/development.md#打包与发布`。
-- **宿主兼容口径**：已验证样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5`、`0.2.3-alpha.1/.2` 与 `0.3.0-rc.1/.2`；完整列表与验证深度见 `MAINTENANCE.md` §1.1。区间外版本与真实模型端到端任务未验证，报告时照实写。
+- **宿主兼容口径**：peer 区间覆盖到 dsh `0.4.0-alpha.1`（样本含 `0.2.3-alpha.1`–`.4`、`0.3.0-alpha.1` / `rc.1` / `rc.2` 与 `0.4.0-alpha.1`）；`0.4.0-alpha.1` 已用解包的真实宿主模块跑通 45 项检查（含含缝检查），未冷启动、未跑真实模型任务。完整列表与验证深度见 `MAINTENANCE.md` §1.1。区间外版本与真实模型端到端任务未验证，报告时照实写。
 - **数据与凭据**：不提交 `cookie.txt`、`helmd-cases/`、`_refs/`、`dist-tgz/`、`tmp/`、`output/`、`pentest-kit/`、`.playwright-cli/`、`.helm-pi/`、`probe/`、`package/`、`.real/`、`clear/`、`idor-lab/`、`model-catalog.json`、`provider-probe.json`、`solo.md`；日志与证据中的凭据先脱敏。
 - **报告格式**：继续使用 §9 的四类前缀；结论附命令或文件证据，拿不出证据的归入「已修复未验证」。

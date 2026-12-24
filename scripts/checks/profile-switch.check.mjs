@@ -142,9 +142,9 @@ if (hostCordis !== null && hostPrompt !== null && existsSync(hostCordis) && exis
   const liveCtx = new Context()
   // Construct the registry directly: newer hosts inject admission services when
   // mounted as a plugin. These checks use no session and need only the registry.
-  // 0.3.0's SystemPrompt config requires volatile persona prefix/suffix refs (the
-  // plugin runtime provides them from config); an empty literal is enough here.
-  new SystemPrompt(liveCtx, { includeHarnessIdentity: false, includeRuntimeContext: false, personaPrefix: { get: () => '' }, personaSuffix: { get: () => '' } })
+  // 0.4 adds further volatile config fields (toolOrder); the host's own schema
+  // supplies every default so the check tracks the running host config.
+  new SystemPrompt(liveCtx, SystemPrompt.Config({ includeHarnessIdentity: false, includeRuntimeContext: false }))
 
   await report.check('the real host registry renders the default profile on the first assembly', async () => {
     gate.installPersona(liveCtx)

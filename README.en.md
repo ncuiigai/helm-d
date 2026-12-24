@@ -9,7 +9,7 @@
 
 **A security-analysis plugin for DeepSeek Harness.**
 
-14 orchestration tools · 353 reference docs + 9 indexes · case evidence chain · three security tiers + three creative-writing profiles, hot-swappable
+14 orchestration tools · 379 reference docs + 9 indexes · case evidence chain · three security tiers + three creative-writing profiles, hot-swappable
 
 [![Release](https://img.shields.io/github/v/release/ncuiigai/helm-d?style=flat-square&label=release)](https://github.com/ncuiigai/helm-d/releases)
 [![Stars](https://img.shields.io/github/stars/ncuiigai/helm-d?style=flat-square&logo=github&label=stars)](https://github.com/ncuiigai/helm-d/stargazers)
@@ -60,7 +60,7 @@ helm-d is a [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 
 
 - **14 orchestration tools** for Case lifecycle, routing/references and external-tool discovery; no bundled domain analyzers or active probes.
 - **An evidence chain**: tool output lands in `evidence/`; conclusions must cite E ids and a reproducible `repro_cmd`.
-- **On-demand knowledge**: 353 reference docs plus 9 indexes read through `read_reference`, never stuffed into the system prompt.
+- **On-demand knowledge**: 379 reference docs plus 9 indexes read through `read_reference`, never stuffed into the system prompt.
 - **Three security tiers**: ds4.1f / stealth / redteam-max, switched from the workbench without restarting the host.
 - **Three creative-writing profiles (fork)**: fiction (default) / fiction-t5 / fiction-t2, hot-swappable in the same way.
 
@@ -71,7 +71,7 @@ It is **not** an engine patch: no on-disk changes to approvals or the sandbox, a
 **Requirements**: Node >= 22.19 and the [`dsh`](https://github.com/deepseek-ai/deepseek-harness) CLI.
 
 ```bash
-dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.3-fork.1/helm-d.tgz
+dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.4-fork.1/helm-d.tgz
 dsh web
 ```
 
@@ -108,7 +108,7 @@ Citing an E id that does not exist is rejected. `repro_cmd` is required: a concl
 | **Six domains, external specialists** | Android, Web, Native, Protocol, Malware and AI-Security references and tool discovery; no built-in domain analyzers |
 | **Case & evidence** | On-disk workspace, automatic evidence capture, E-id validation, `repro_cmd` gate; `case_status` restores context after compaction |
 | **Persona profiles** | upstream ds4.1f / stealth / redteam-max + fork fiction / fiction-t5 / fiction-t2; `POST /api/helmd/profile` disposes and re-registers the persona section in place — no host restart |
-| **On-demand references** | 353 docs plus 9 indexes routed by `skill_catalog` and read by `read_reference`, not injected into the system prompt |
+| **On-demand references** | 379 docs plus 9 indexes routed by `skill_catalog` and read by `read_reference`, not injected into the system prompt |
 | **Autonomy packet** | `case_status` returns hypotheses, findings, evidence, dead ends, the matching playbook and the next action |
 | **Workbench** | Six tabs — Armor / Case / Tools / Intercept / Settings / About — with a sidebar-first entry, backed by `/api/helmd/*` |
 
@@ -156,7 +156,7 @@ Use reviewed specialist tools through the host shell (`toolbox` can discover/pro
 
 ## References
 
-The 353 reference docs plus 9 indexes live in [`references/`](packages/helmd/references/index.md): Android unpacking and Frida templates, Web exploitation playbooks, Native packer and anti-reversing notes, Protocol capture and state machines, Malware IOC/YARA, AI-Security prompt injection, and evidence/report templates. The model reads them on demand; they are ammunition, not hard rules.
+The 379 reference docs plus 9 indexes live in [`references/`](packages/helmd/references/index.md): Android unpacking and Frida templates, Web exploitation playbooks, Native packer and anti-reversing notes, Protocol capture and state machines, Malware IOC/YARA, AI-Security prompt injection, and evidence/report templates. The model reads them on demand; they are ammunition, not hard rules.
 
 ## How it runs
 
@@ -206,20 +206,20 @@ See [architecture](docs/architecture.md) and [design principles](docs/principles
 
 | Item | Requirement |
 |---|---|
-| DSH | published versions `0.2.0-rc.1` – `0.2.2-rc.5`, plus `0.2.3-alpha.1` / `.2` and `0.3.0-rc.1` / `.2` (peer/preset/UI fixtures covered; isolated install, cold start, prompt assembly and core tools verified on `0.2.3-alpha.2`; `0.3.0-rc.1/.2` were exercised against the real host modules for the prompt contract and first-step tool restriction, but have not been cold-started; other versions not individually cold-started, real-model tasks unverified) |
+| DSH | published versions `0.2.0-rc.1` – `0.2.2-rc.5`, plus `0.2.3-alpha.1`–`.4`, `0.3.0-alpha.1` / `rc.1` / `rc.2` and `0.4.0-alpha.1` (peer/preset/UI fixtures covered; isolated install, cold start, prompt assembly and core tools verified on `0.2.3-alpha.2`; `0.3.0-rc.1/.2` and `0.4.0-alpha.1` were exercised against the real host modules for the prompt contract, first-step tool restriction, profile and session checks, but have not been cold-started; other versions not individually cold-started, real-model tasks unverified) |
 | Node | plugin `>= 22.19.0`; DSH `0.2.3-alpha.1` needs `>= 24.9.0`, `.2` needs `^24.22.3 || >= 26.13.1` |
 | Platform | Windows uses `pwsh`; Linux / macOS use `bash`; WSL via `wsl.exe` |
 
 ```bash
 # Update: remove first, then install the target version (never latest/download)
 dsh plugin --profile web remove @adwmc/helm-d
-dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.3-fork.1/helm-d.tgz
+dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.4-fork.1/helm-d.tgz
 
 # Uninstall
 dsh plugin --profile web remove @adwmc/helm-d
 ```
 
-Replace `v0.7.3-fork.1` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
+Replace `v0.7.4-fork.1` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
 
 ## Docs
 

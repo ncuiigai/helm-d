@@ -44,8 +44,6 @@ if (typeof Session?.create !== 'function') {
     return Session.fromData(new dataMod.ArraySessionData(log, stub), { mode: 'create' })
   }
 }
-const { createVolatile } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/cosmokit')))
-const promptConfig = { includeHarnessIdentity: false, personaPrefix: createVolatile(''), personaSuffix: createVolatile('') }
 const { createMessage } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-llm')))
 const cases = await built('case')
 const { registerCaseContext } = await built('case-context')
@@ -65,7 +63,7 @@ function claimed(text) {
 }
 function harness(id, events = []) {
   const ctx = new Context()
-  const prompt = new SystemPrompt(ctx, promptConfig)
+  const prompt = new SystemPrompt(ctx, SystemPrompt.Config({ includeHarnessIdentity: false }))
   // Only projection persistence is replaced. Assembly and admission remain host code.
   let state = { sections: [], complete: false, needsRebuild: false }
   prompt.admission = { stateOf: () => state }
@@ -150,7 +148,7 @@ try {
   if (legacyToolResolution) {
     await report.check('real tool resolution restricts only the owner, promotes, propagates failures and disposes safely', async () => {
       const ctx = new Context()
-      const prompt = new SystemPrompt(ctx, promptConfig)
+      const prompt = new SystemPrompt(ctx, SystemPrompt.Config({ includeHarnessIdentity: false }))
       const tools = new ToolsService(ctx)
       const names = ['pwsh', 'read', 'route_task', 'read_reference', 'glob']
       for (const name of names) tools.register({ name, description: name, parameters: {}, output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: value }] }, execute: async () => 'ok' })
@@ -198,7 +196,7 @@ try {
   } else {
     await report.check('0.3.0 per-Agent tool restriction anchors, promotes, stays scoped and disposes', async () => {
       const ctx = new Context()
-      const prompt = new SystemPrompt(ctx, promptConfig)
+      const prompt = new SystemPrompt(ctx, SystemPrompt.Config({ includeHarnessIdentity: false }))
       const tools = new ToolsService(ctx)
       const { NativeToolRegistry } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-tool-registry-native')))
       const { createScope, scopeTarget } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-scope')))
