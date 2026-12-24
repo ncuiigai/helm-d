@@ -24,7 +24,7 @@
 
 > **For authorized security testing only.** Full legal terms in [DISCLAIMER.en.md](DISCLAIMER.en.md).
 >
-> This is a fork of [ADWMC/helm-d](https://github.com/ADWMC/helm-d) on the `fiction-mode` branch. It adds three creative-writing profiles to the three upstream security tiers; the default profile is `fiction`.
+> This is a fork of [ADWMC/helm-d](https://github.com/ADWMC/helm-d) on the `fiction-mode` branch. It adds three creative-writing profiles to the three upstream security tiers; the default profile is `fiction`. Apart from the writing profiles and DSH compatibility for versions upstream has not adapted yet, the fork stays as close to upstream as possible; fork compatibility patches are removed once upstream supports the same DSH version.
 
 ## Sponsors
 

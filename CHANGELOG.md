@@ -9,6 +9,19 @@
 > - `v0.1.4` 从未创建（tag / release / 本日志均无），版本线从 0.1.3 直接到 0.1.5。
 > - 2026-11-02 仓库公开历史被压平为单个"初始提交（历史归档）"提交，0.5.2 及更早的 tag 均指向该提交；这些版本的条目日期取自原私有历史，**不可再经 git 核验**，以 GitHub Releases 页面的 `published_at` 为准。
 
+## [Unreleased]
+
+### 变更
+
+- **首轮工具锚定回归上游实现**：删除 fork 在 `packages/helmd/src/bootstrap.ts` 中整套 per-Agent `tools.restrict` 锚定副本（上游 v0.7.3 已提供同一机制）；仅保留 DSH `0.4.0-alpha.1` 所需的差异——用 `ctx.effect` 在作用域释放时解除限制（0.4 的 scope 不再通过 `ctx.on('dispose')` 通知），以及从 root 监听 `session/event` 捕获晋升事件。`bootstrap.ts` 相对上游从 +109 行降到 +38 行。
+- **文档跟随上游**：补回上游 v0.7.3 的 `docs/development.md`「技能融入（外部 skill → references）」整节；`AGENTS.md` 基线修正为 v0.7.4；`AGENTS.md` 与 README / README.en 写明 fork 只做写作档位 + 上游未适配的新 DSH 版本兼容，其余跟随上游，上游适配后移除兼容补丁。
+- `packages/helmd/src/case.ts` 的 SARIF `informationUri` 回到上游地址（仅链接差异，非功能改动）。
+
+### 验证
+
+- 真实 0.4.0-alpha.1 宿主模块下 `pnpm build`、`pnpm typecheck`、`node scripts/checks/run-all.mjs`：45/45 PASS（含 `host-prompt-contract` 的作用域释放断言）。
+- 未发布：本条目尚在 Unreleased，下一版本号拟为 `0.7.4-fork.3`。
+
 ## [0.7.4-fork.2] — 2026-12-24（修复 Release workflow 的宿主 fixture 固定）
 
 ### 修复

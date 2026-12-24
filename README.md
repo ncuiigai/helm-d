@@ -24,7 +24,7 @@
 
 > **仅用于自有资产或已获授权的安全评估。** 完整法律条款见 [DISCLAIMER.md](DISCLAIMER.md)。
 >
-> 本仓库是 [ADWMC/helm-d](https://github.com/ADWMC/helm-d) 的 fork（`fiction-mode` 分支）：在上游的安全三档之外增加三个创作写作档位，默认档位为 `fiction`。
+> 本仓库是 [ADWMC/helm-d](https://github.com/ADWMC/helm-d) 的 fork（`fiction-mode` 分支）：在上游的安全三档之外增加三个创作写作档位，默认档位为 `fiction`。除写作档位与上游尚未适配的新 DSH 版本兼容外，其余尽量跟随上游；上游适配同一 DSH 版本后，fork 的兼容补丁会移除。
 
 ## 赞助商
 
