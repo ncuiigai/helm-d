@@ -27,6 +27,7 @@
 
 - 本地 Node 24.22.3 / pnpm 11.7.0：`pnpm install`（lockfile up to date）、`pnpm build`、`pnpm typecheck` 通过；`node packages/helmd/scripts/build-profiles.mjs` 生成六档 `profiles.dat`。
 - 把桌面版 `0.4.0-alpha.1` 宿主 `dsh/node_modules` 解到临时目录并设 `DSH_NODE_MODULES` 后，`node scripts/checks/run-all.mjs` 为 45/45 PASS（含 8 项 host-seam：advisory-ledger-dir、advisory-stats、bootstrap-anchor、host-prompt-contract、preset-heal、prompt-assembly、route-signals、session-log；0 FAILED / 0 SKIPPED）。
+- 修复 `scripts/install-local.ps1`：`_env.ps1` 设置 `CI=true` 时 pnpm 默认 frozen-lockfile，`fix-profile-spec.mjs` 删掉 helm-d 的 lockfile 块后重跑 `pnpm install` 报 `ERR_PNPM_LOCKFILE_MISSING_DEPENDENCY`；安装与重试调用改为 `pnpm install --no-frozen-lockfile`，profile manifest / lockfile 的备份与失败回滚逻辑不变。
 - 边界：未在隔离 profile 安装新 tgz、未冷启动 DSH 桌面/CLI 验证加载与真实模型任务；`0.2.3-alpha.3/.4`、`0.3.0-alpha.1` 仅有上游样本回归，未逐一实测。
 
 ## [0.7.3-fork.1] — 2026-12-14（同步上游 c330465：移除 gpt-6x，固定 fork 发布契约）

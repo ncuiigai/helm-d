@@ -123,7 +123,7 @@ try {
         # Capture the exit code before any pipeline runs: `pnpm ... | Select-Object`
         # leaves $LASTEXITCODE pointing at pnpm, but keeping the raw output lets a
         # failure print the actual reason instead of a bare exit code.
-        $installOut = pnpm install 2>&1
+        $installOut = pnpm install --no-frozen-lockfile 2>&1
         $installCode = $LASTEXITCODE
 
         # Switching specifier SHAPES (file: <-> https URL) drops the lockfile
@@ -168,7 +168,7 @@ try {
             Set-Content -Path $lockPath -Value $lock -Encoding utf8 -NoNewline
             Write-Output "  wrote integrity $($digest.Substring(0, 20))... for $key"
 
-            $installOut = pnpm install 2>&1
+            $installOut = pnpm install --no-frozen-lockfile 2>&1
             $installCode = $LASTEXITCODE
         }
 
