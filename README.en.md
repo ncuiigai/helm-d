@@ -71,7 +71,7 @@ It is **not** an engine patch: no on-disk changes to approvals or the sandbox, a
 **Requirements**: Node >= 22.19 and the [`dsh`](https://github.com/deepseek-ai/deepseek-harness) CLI.
 
 ```bash
-dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.4-fork.2/helm-d.tgz
+dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.4-fork.3/helm-d.tgz
 dsh web
 ```
 
@@ -213,13 +213,13 @@ See [architecture](docs/architecture.md) and [design principles](docs/principles
 ```bash
 # Update: remove first, then install the target version (never latest/download)
 dsh plugin --profile web remove @adwmc/helm-d
-dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.4-fork.2/helm-d.tgz
+dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.4-fork.3/helm-d.tgz
 
 # Uninstall
 dsh plugin --profile web remove @adwmc/helm-d
 ```
 
-Replace `v0.7.4-fork.2` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
+Replace `v0.7.4-fork.3` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
 
 ## Docs
 

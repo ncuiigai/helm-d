@@ -9,7 +9,7 @@
 > - `v0.1.4` 从未创建（tag / release / 本日志均无），版本线从 0.1.3 直接到 0.1.5。
 > - 2026-11-02 仓库公开历史被压平为单个"初始提交（历史归档）"提交，0.5.2 及更早的 tag 均指向该提交；这些版本的条目日期取自原私有历史，**不可再经 git 核验**，以 GitHub Releases 页面的 `published_at` 为准。
 
-## [Unreleased]
+## [0.7.4-fork.3] — 2026-12-24（fork 收敛：首轮工具锚定回归上游实现）
 
 ### 变更
 
@@ -20,7 +20,7 @@
 ### 验证
 
 - 真实 0.4.0-alpha.1 宿主模块下 `pnpm build`、`pnpm typecheck`、`node scripts/checks/run-all.mjs`：45/45 PASS（含 `host-prompt-contract` 的作用域释放断言）。
-- 未发布：本条目尚在 Unreleased，下一版本号拟为 `0.7.4-fork.3`。
+- GitHub Actions Release workflow 由 `v0.7.4-fork.3` tag 触发；发布结果以 workflow 的 `Create the release` / `Verify the published release contract` 步骤为准。
 
 ## [0.7.4-fork.2] — 2026-12-24（修复 Release workflow 的宿主 fixture 固定）
 
