@@ -38,7 +38,7 @@
  * fails loud rather than emitting a preset the current loader cannot consume.
  */
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -116,6 +116,12 @@ const DESKTOP_ASAR_ENTRIES = [
  * separator, so lookups split on both. Returns null for anything unreadable.
  */
 export function readAsarEntry(archive, entry) {
+  // Electron's fs layer exposes an .asar as a virtual directory and makes the
+  // archive file itself unreadable (ENOENT); plain Node has no such layer. Try
+  // the virtual path first, then fall back to the raw header reader.
+  try {
+    return readFileSync(join(archive, ...entry.split(/[/\\]/)), 'utf8')
+  } catch { /* not an Electron virtual path */ }
   let buf
   try { buf = readFileSync(archive) } catch { return null }
   const jsonStart = buf.indexOf('{"files"')
@@ -237,6 +243,33 @@ function nodeModulesBases() {
   return bases
 }
 
+/**
+ * The installed CLI's own package tree: process.argv[1] is the running dsh
+ * entry (e.g. <prefix>/@deepseek-ai/dsh/lib/cli.js). npm-flat installs keep
+ * dsh-web-app beside dsh under the same scope; pnpm's virtual store does too.
+ */
+function hostStandardFromCli() {
+  const entry = process.argv[1]
+  if (typeof entry !== 'string' || entry === '') return null
+  let entryPath = entry
+  try {
+    entryPath = realpathSync(entryPath)
+  } catch { /* keep the declared path */ }
+  const marker = /^(.*[\\/]@deepseek-ai[\\/]dsh)[\\/]/.exec(entryPath)
+  if (marker === null) return null
+  const pkgRoot = marker[1]
+  const candidates = [
+    join(pkgRoot, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', 'standard.patch.yml'),
+    join(pkgRoot, 'node_modules', '@deepseek-ai', 'dsh-agent-presets', 'presets', 'standard', 'agent.cordis.yml'),
+    join(dirname(pkgRoot), 'dsh-web-app', 'presets', 'standard.patch.yml'),
+    join(dirname(pkgRoot), 'dsh-agent-presets', 'presets', 'standard', 'agent.cordis.yml'),
+  ]
+  for (const candidate of candidates) {
+    if (exists(candidate)) return candidate
+  }
+  return null
+}
+
 function locateHostStandard() {
   if (process.env.DSH_HOST_STANDARD_YML) {
     const p = resolve(process.env.DSH_HOST_STANDARD_YML)
@@ -251,6 +284,8 @@ function locateHostStandard() {
       if (readAsarEntry(archive, entry) !== null) return `${archive}!${entry}`
     }
   }
+  const fromCli = hostStandardFromCli()
+  if (fromCli !== null) return fromCli
   const bases = [...new Set(nodeModulesBases().map((b) => resolve(b)))]
   const probed = []
   for (const b of bases) {
@@ -412,6 +447,16 @@ function generate(hostText, personaText) {
     ...lines.slice(end),
   ]
   const out = outLines.join('\n')
+    // The host standard resolves its bundled skills relative to `baseUrl` (its
+    // own dsh-web-app package tree). helm-d's preset is copied into a profile
+    // where that base no longer reaches the host install, so resolve from the
+    // running host entry instead. pnpm's .bin shim hands argv[1] a symlink path
+    // whose sibling packages are not visible until realpath'd; Electron's asar
+    // virtual paths pass realpathSync unchanged.
+    .replaceAll(
+      'createRequire(baseUrl)',
+      "createRequire((() => { const fs = process.getBuiltinModule('node:fs'); try { return fs.realpathSync(process.argv[1]) } catch { return process.argv[1] } })())",
+    )
   assertShape(hostText, out, personaText, base)
   return out.replace(/\n*$/, '') + '\n'
 }

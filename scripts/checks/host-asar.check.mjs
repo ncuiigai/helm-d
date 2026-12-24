@@ -15,7 +15,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -93,6 +93,18 @@ try {
     env: { ...process.env, DSH_HOST_STANDARD_YML: join(fixtures, oldest.standard.fixture) },
   })
   writeFileSync(patchPath, readFileSync(join(home, 'old', 'preset.generated.patch.yml'), 'utf8'), 'utf8')
+  // A preset generated for the archived newest fixture, independent of the
+  // shipped snapshot (which targets whichever host built the package).
+  const matchedPreset = join(home, 'matched-newest.patch.yml')
+  execFileSync(process.execPath, [join(here, '..', 'gen-preset.mjs'), '--out', matchedPreset], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      DSH_HOST_STANDARD_YML: join(fixtures, newest.standard.fixture),
+      DSH_HOST_VERSION: newest.version,
+      DSH_DESKTOP_APP_ASAR: '',
+    },
+  })
 
   process.env.DSH_DESKTOP_APP_ASAR = archive
   delete process.env.DSH_HOST_STANDARD_YML
@@ -122,7 +134,7 @@ try {
     mkdirSync(resources, { recursive: true })
     copyFileSync(archive, join(resources, 'app.asar'))
     const presetProbe = join(anchor, 'preset.patch.yml')
-    copyFileSync(join(distDir, '..', 'preset.generated.patch.yml'), presetProbe)
+    copyFileSync(matchedPreset, presetProbe)
     const probe = join(anchor, 'probe.mjs')
     writeFileSync(probe, [
       "import { pathToFileURL } from 'node:url'",
@@ -141,6 +153,73 @@ try {
     assert.equal(parsed.hostPath, `${join(resources, 'app.asar')}!${ENTRY}`,
       'process.execPath must anchor <exe dir>/resources/app.asar')
     assert.equal(parsed.status, 'OK', 'the shipped artifact must match the self-anchored host')
+  })
+
+  // Electron's fs layer serves .asar contents as a virtual directory and makes
+  // the archive path itself unreadable. Node cannot reproduce that with a real
+  // asar file, so a directory named *.asar stands in: raw reads throw EISDIR,
+  // only the virtual entry path resolves. This is the shape that failed under
+  // the desktop host while plain-Node checks stayed green.
+  await report.check('an Electron-style directory archive is read through its virtual path', () => {
+    const fake = join(home, 'electron-app.asar')
+    const target = join(fake, ...ENTRY.split('/'))
+    mkdirSync(dirname(target), { recursive: true })
+    copyFileSync(join(fixtures, newest.standard.fixture), target)
+    assert.equal(readAsarEntry(fake, ENTRY), readFileSync(target, 'utf8'))
+    const out = join(home, 'electron-gen')
+    execFileSync(process.execPath, [join(here, '..', 'gen-preset.mjs'), '--out', out], {
+      encoding: 'utf8',
+      env: { ...process.env, DSH_DESKTOP_APP_ASAR: fake, DSH_HOST_STANDARD_YML: '', HELMD_PRESET_PATCH: '' },
+    })
+    const generated = readFileSync(join(out, 'preset.generated.patch.yml'), 'utf8')
+    assert.match(generated, new RegExp(`^# gen-preset: host=${newest.standard.sha256}`))
+  })
+
+  // CLI-launched hosts (npm-flat and pnpm's virtual store) name the running
+  // dsh entry in process.argv[1]; the sibling dsh-web-app package must be found
+  // without env overrides so an isolated install self-heals on boot.
+  await report.check('a CLI-launched host resolves its sibling standard (flat and pnpm layouts)', () => {
+    const presetProbe = join(home, 'cli-preset.patch.yml')
+    copyFileSync(matchedPreset, presetProbe)
+    const priorArgv = process.argv[1]
+    process.env.PATH = ''
+    process.env.DSH_DESKTOP_APP_ASAR = ''
+    process.env.DSH_HOST_STANDARD_YML = ''
+    process.env.HELMD_AUTO_HEAL = '0'
+    process.env.HELMD_PRESET_PATCH = presetProbe
+    try {
+      const flatRoot = join(home, 'flat')
+      const flatDsh = join(flatRoot, 'node_modules', '@deepseek-ai', 'dsh')
+      const flatEntry = join(flatDsh, 'lib', 'bin.js')
+      const flatHost = join(flatRoot, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', 'standard.patch.yml')
+      mkdirSync(dirname(flatEntry), { recursive: true })
+      mkdirSync(dirname(flatHost), { recursive: true })
+      writeFileSync(flatEntry, '', 'utf8')
+      copyFileSync(join(fixtures, newest.standard.fixture), flatHost)
+      process.argv[1] = flatEntry
+      const flat = evaluateHealth()
+      assert.equal(flat.hostPath, flatHost, 'flat layout must resolve the sibling dsh-web-app standard')
+      assert.equal(flat.status, 'OK', `flat layout host must match the shipped artifact, got ${flat.status}`)
+
+      // pnpm virtual store reached through the node_modules junction: argv[1]
+      // carries the link path, the real path exposes the sibling package.
+      const storeRoot = join(home, 'pnpm', 'store', '.pnpm', '@deepseek-ai+dsh@0.3.0-rc.2_hash', 'node_modules')
+      const storeDsh = join(storeRoot, '@deepseek-ai', 'dsh')
+      const storeHost = join(storeRoot, '@deepseek-ai', 'dsh-web-app', 'presets', 'standard.patch.yml')
+      mkdirSync(join(storeDsh, 'lib'), { recursive: true })
+      mkdirSync(dirname(storeHost), { recursive: true })
+      writeFileSync(join(storeDsh, 'lib', 'bin.js'), '', 'utf8')
+      copyFileSync(join(fixtures, newest.standard.fixture), storeHost)
+      const linkedScope = join(home, 'pnpm', 'node_modules', '@deepseek-ai')
+      mkdirSync(linkedScope, { recursive: true })
+      symlinkSync(storeDsh, join(linkedScope, 'dsh'), 'junction')
+      process.argv[1] = join(linkedScope, 'dsh', 'lib', 'bin.js')
+      const pnpm = evaluateHealth()
+      assert.equal(pnpm.hostPath, storeHost, 'pnpm layout must resolve the realpath sibling standard')
+      assert.equal(pnpm.status, 'OK', `pnpm layout host must match the shipped artifact, got ${pnpm.status}`)
+    } finally {
+      process.argv[1] = priorArgv
+    }
   })
 } finally {
   for (const key of ['DSH_DESKTOP_APP_ASAR', 'DSH_HOST_STANDARD_YML', 'HELMD_PRESET_PATCH', 'HELMD_AUTO_HEAL']) {

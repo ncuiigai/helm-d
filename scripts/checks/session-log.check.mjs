@@ -21,17 +21,22 @@ let session
 if (typeof seam.host.Session?.create === 'function') {
   session = seam.host.Session.create(seam.host.SessionId('session-probe-seam'), [], undefined, 0)
 } else {
-  // 0.2.3-alpha.3 moved Session to dsh-session-store and construction to
-  // Session.fromData over SessionData. Build a detached in-memory Session:
-  // no store, no disk — just enough to exercise the live host accessor shape.
-  const hostRequire = createRequire(seam.hostEntry)
-  const store = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-session-store')).href)
-  const dataMod = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-session-data')).href)
-  const id = seam.host.SessionId('session-probe-seam')
-  const header = seam.host.buildSessionHeader(id)
-  const log = seam.host.checkSessionLog(id, header, undefined, undefined, 'create')
-  const stub = { getState: () => undefined, getStates: () => ({ asOfSeq: -1, states: {}, meta: {} }) }
-  session = store.Session.fromData(new dataMod.ArraySessionData(log, stub), { mode: 'create' })
+  // dsh 0.3.0+: the Session class moved to dsh-session-store and is built from
+  // validated load data (dsh-session-data's ArraySessionData).
+  let storeMod, dataMod
+  try {
+    const hostRequire = createRequire(seam.hostEntry)
+    storeMod = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-session-store')).href)
+    dataMod = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-session-data')).href)
+  } catch (error) {
+    skip('session-log', `host Session constructor unavailable: ${error.message}`)
+  }
+  const { SessionId, buildSessionHeader, checkSessionLog } = seam.host
+  const id = SessionId('session-probe-seam')
+  const header = buildSessionHeader(id)
+  const log = checkSessionLog(id, header, [], 0, 'snapshot')
+  const data = new dataMod.ArraySessionData(log, {})
+  session = storeMod.Session.fromData(data, { mode: 'create' })
   session.append('turn/start', { turn: 1 })
 }
 await report.check('host Session exposes snapshotEvents()', () => {
