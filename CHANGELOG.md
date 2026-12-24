@@ -9,6 +9,18 @@
 > - `v0.1.4` 从未创建（tag / release / 本日志均无），版本线从 0.1.3 直接到 0.1.5。
 > - 2026-11-02 仓库公开历史被压平为单个"初始提交（历史归档）"提交，0.5.2 及更早的 tag 均指向该提交；这些版本的条目日期取自原私有历史，**不可再经 git 核验**，以 GitHub Releases 页面的 `published_at` 为准。
 
+## [0.7.4-fork.2] — 2026-12-24（修复 Release workflow 的宿主 fixture 固定）
+
+### 修复
+
+- **Release / CI workflow 不再写死宿主 standard**：`.github/workflows/release.yml` 与 `.github/workflows/ci.yml` 删掉 job 级 `DSH_HOST_STANDARD_YML: scripts/checks/fixtures/host-standard-c218f397bd59.patch.yml`（0.3.0-rc.2），改为在 Install 之后从 `scripts/checks/fixtures/dsh-host-manifest.json` 的最新宿主条目解析 fixture 并写入 `GITHUB_ENV`；与 `scripts/release.ps1` 取 manifest 最新条目的口径一致。
+- `v0.7.4-fork.1` 的 Release workflow（run 51487310915）在 `Verify the generated preset matches the pinned host standard` 步骤失败：生成的 preset 对应 0.4.0-alpha.1 standard `9319099c4137…`，而 workflow 固定为旧 `c218f397bd59…`；失败发生在 Build / 发布之前，未创建 Release 与资产。本版包含该 workflow 修复与版本号同步，包内容与 fork.1 一致。
+
+### 验证
+
+- 本地 `release.ps1 -Publish` preflight：真实 0.4.0-alpha.1 宿主模块下 45/45 检查通过，`verify-pack --require-sealed` 与 `check-tarball` 通过。
+- GitHub Actions Release workflow 由 `v0.7.4-fork.2` tag 触发；发布结果以 workflow 的 `Create the release` / `Verify the published release contract` 步骤为准。
+
 ## [0.7.4-fork.1] — 2026-12-24（同步上游 v0.7.4 · 适配 DSH 0.4.0-alpha.1）
 
 ### 同步上游

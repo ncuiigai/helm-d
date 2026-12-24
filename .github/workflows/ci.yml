@@ -18,8 +18,6 @@ jobs:
     name: checks (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
-    env:
-      DSH_HOST_STANDARD_YML: scripts/checks/fixtures/host-standard-c218f397bd59.patch.yml
     strategy:
       fail-fast: false
       matrix:
@@ -41,6 +39,15 @@ jobs:
 
       - name: Install
         run: pnpm install --frozen-lockfile
+
+      - name: Pin the newest host standard from the manifest
+        shell: pwsh
+        run: |
+          $manifest = Get-Content scripts/checks/fixtures/dsh-host-manifest.json -Raw | ConvertFrom-Json
+          $newest = @($manifest.hosts)[-1]
+          if (-not $newest.standard.fixture) { throw 'newest host entry has no standard fixture' }
+          "DSH_HOST_STANDARD_YML=scripts/checks/fixtures/$($newest.standard.fixture)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Output "pinned host standard: $($newest.standard.fixture) (host $($newest.version))"
 
       - name: Verify the generated preset matches the pinned host standard
         run: node scripts/gen-preset.mjs --check
