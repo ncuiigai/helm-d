@@ -17,6 +17,7 @@
 
 - `v0.7.5-fork.1` 的 Release 工作流在检查阶段失败：合并进来的上游 `reference-handoff` 检查需要 `references.dat`，而 fork 不把封印产物入库；该 tag 未创建 Release。
 - CI、Release 工作流与 `release.ps1` 预检在检查前生成封印引用并重建明文 `dist`；新增 `pnpm prepare:checks`。
+- 修复 `_env.ps1` 在没有 DSH 自带 pnpm 的 CI runner 上找不到 pnpm：回退使用 PATH 上已安装的 pnpm；`host-runtime` 矩阵恢复。
 - 其余变更同 `0.7.5-fork.1`（同步上游 v0.7.5、适配 DSH 0.4.1-alpha.1）。
 
 ## [0.7.5-fork.1] — 2026-12-30（同步上游 v0.7.5 · 适配 DSH 0.4.1-alpha.1）

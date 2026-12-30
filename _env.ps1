@@ -10,7 +10,8 @@
 # any work. Keep the lookup derived from the current environment.
 #
 # Dot-source from pwsh:   . .\_env.ps1
-# CI uses setup-node + pnpm/action-setup instead and does not call this file.
+# CI uses setup-node + pnpm/action-setup; when no bundled pnpm.mjs exists the
+# existing pnpm command on PATH is used as-is.
 
 $ErrorActionPreference = 'Stop'
 
@@ -45,21 +46,26 @@ $pnpmCandidates = @()
 if ($env:HELMD_PNPM_MJS) { $pnpmCandidates += $env:HELMD_PNPM_MJS }
 if ($dependencies) { $pnpmCandidates += (Join-Path $dependencies 'pnpm\bin\pnpm.mjs') }
 $PnpmMjs = $pnpmCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
-if (-not $PnpmMjs) {
+$PnpmOnPath = Get-Command pnpm -ErrorAction SilentlyContinue
+if (-not $PnpmMjs -and -not $PnpmOnPath) {
     throw 'pnpm 11.7.0 not found. Set HELMD_PNPM_MJS to the pnpm.mjs entry point.'
 }
 
 $nodeDir = Split-Path -Parent $NodeExe
-$shimDir = Join-Path ([System.IO.Path]::GetTempPath()) 'helmd-shim'
-New-Item -ItemType Directory -Force -Path $shimDir | Out-Null
-$pnpmCmd = Join-Path $shimDir 'pnpm.cmd'
-$body = '@echo off' + "`r`n" + '"' + $NodeExe + '" "' + $PnpmMjs + '" %*' + "`r`n"
-Set-Content -LiteralPath $pnpmCmd -Value $body -Encoding ascii -NoNewline
-
-$env:PATH = "$shimDir;$nodeDir;$env:PATH"
-$env:HELMD_PNPM_MJS = $PnpmMjs
+if ($PnpmMjs) {
+    $shimDir = Join-Path ([System.IO.Path]::GetTempPath()) 'helmd-shim'
+    New-Item -ItemType Directory -Force -Path $shimDir | Out-Null
+    $pnpmCmd = Join-Path $shimDir 'pnpm.cmd'
+    $body = '@echo off' + "`r`n" + '"' + $NodeExe + '" "' + $PnpmMjs + '" %*' + "`r`n"
+    Set-Content -LiteralPath $pnpmCmd -Value $body -Encoding ascii -NoNewline
+    $env:PATH = "$shimDir;$nodeDir;$env:PATH"
+    $env:HELMD_PNPM_MJS = $PnpmMjs
+} else {
+    $env:PATH = "$nodeDir;$env:PATH"
+    $shimDir = 'PATH'
+}
 $env:CI = 'true'
 
 $nodeVersion = & $NodeExe --version
-$pnpmVersion = & $NodeExe $PnpmMjs --version
+$pnpmVersion = if ($PnpmMjs) { & $NodeExe $PnpmMjs --version } else { & pnpm --version }
 Write-Host "node $nodeVersion  pnpm $pnpmVersion  (shim: $shimDir)"
