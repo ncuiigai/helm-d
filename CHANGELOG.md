@@ -24,6 +24,7 @@
 - 宿主样本新增 `0.4.1-alpha.1`：standard `f5e092409871…`、UI token 契约 `c81925810c20…`（590 条声明）、cordis `4.3.1-alpha.1`、schemastery `3.21.1-alpha.1`；manifest 现为 31 个宿主样本。
 - 按 0.4.0-alpha.1→0.4.1-alpha.1 的升级指南逐项核对，helm-d 未使用被改名或移除的 API；无需代码改动。
 - `preset.generated.patch.yml` 按 `0.4.1-alpha.1` standard 重新生成。
+- 修复 CI 干净检出下 `reference-handoff` 失败：fork 不把封印产物入库，而合并进来的上游检查要读 `references.dat`；CI 与 Release 工作流在检查前生成封印引用并重建明文 `dist`（`build-sealed.mjs` + `pnpm build`）。
 
 ### 验证
 

@@ -77,6 +77,13 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'build-profiles failed' }
     pnpm typecheck
     if ($LASTEXITCODE -ne 0) { throw 'pnpm typecheck failed' }
+    # Fork keeps sealed blobs out of git, but the pre-seal check suite also
+    # exercises sealed reference resolution. Seal once, then rebuild plaintext
+    # dist so the checks import the compiled modules directly.
+    node packages/helmd/scripts/build-sealed.mjs
+    if ($LASTEXITCODE -ne 0) { throw 'build-sealed failed' }
+    pnpm build
+    if ($LASTEXITCODE -ne 0) { throw 'pnpm build failed' }
     node scripts/checks/run-all.mjs
     if ($LASTEXITCODE -ne 0) { throw 'check suite failed' }
 

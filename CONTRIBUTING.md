@@ -20,7 +20,7 @@ pnpm typecheck
 pnpm test:checks
 ```
 
-- `pnpm test:checks` 需要 `packages/helmd/dist/*.js`；刚 `repack` 后先 `pnpm build`。
+- `pnpm test:checks` 需要 `packages/helmd/dist/*.js` 与封印引用；干净检出先 `pnpm prepare:checks`（生成 profiles/references 并重建明文 dist），刚 `repack` 后先 `pnpm build`。
 - 检查集为每项检查分配独立 `DSH_HOME`；`DSH_NODE_MODULES` 可指定目标宿主。CI 额外在四个通道的固定版本上执行隔离安装、真实 shell 与重启验收。
 - 没有安装 dsh 宿主时，依赖宿主的检查会 SKIP；CI 中属预期。
 - 发布包真机验收见 [开发指南的隔离真机验收](docs/development.md#隔离真机验收)，使用独立宿主与数据目录，不在操作者 profile 中执行。

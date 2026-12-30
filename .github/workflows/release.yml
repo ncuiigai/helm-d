@@ -81,6 +81,15 @@ jobs:
       - name: Generate persona catalog
         run: node packages/helmd/scripts/build-profiles.mjs
 
+      # Fork keeps sealed blobs out of git, but the pre-seal check suite also
+      # exercises sealed reference resolution (reference-handoff). Generate the
+      # sealed bundles once, then rebuild plaintext dist so the pre-seal checks
+      # still import the compiled modules directly.
+      - name: Generate sealed references for the pre-seal checks
+        run: |
+          node packages/helmd/scripts/build-sealed.mjs
+          pnpm build
+
       - name: Typecheck
         run: pnpm typecheck
 
