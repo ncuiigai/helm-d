@@ -7,7 +7,6 @@
         id: helmd
         description: "helmd: case evidence, reference routing and external-tool orchestration."
         order: 10
-        availability: legacy
         plugins:
           - id: persona
             name: '@deepseek-ai/dsh-persona'

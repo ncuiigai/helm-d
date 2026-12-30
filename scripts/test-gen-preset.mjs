@@ -47,6 +47,7 @@ try {
   assert.match(generated, /^ {8}id: helmd$/m)
   assert.match(generated, /^ {8}order: 10$/m, 'preset.yml order must migrate into the entry config')
   assert.match(generated, /^ {8}description: "helmd: /m, 'preset.yml description must migrate into the entry config')
+  assert.doesNotMatch(generated, /^\s*availability:\s*legacy\s*$/m, 'helm-d must not inherit legacy availability')
   assert.match(generated, /^ {10}- id: helmd\n {12}name: '@adwmc\/helm-d\/agent'$/m, 'the agent row must sit at the plugins level')
   // The team feature is gone: no Agent Teams specifier may appear, under either
   // the pre- or post-0.2.2-rc.2 name.

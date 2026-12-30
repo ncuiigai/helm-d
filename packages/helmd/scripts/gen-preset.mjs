@@ -372,6 +372,9 @@ function rewriteEntryHeader(header, meta) {
       sawConfigId = true
     } else if (inConfig && meta.order != null && (m = line.match(/^(\s*)order: \S+$/))) {
       out.push(`${m[1]}order: ${meta.order}`)
+    } else if (inConfig && /^\s*availability:\s*legacy\s*$/.test(line)) {
+      // fork: helm-d is a first-class mode; do not inherit the host standard's
+      // `legacy` availability, which would hide it behind the Legacy switch.
     } else {
       out.push(line)
     }
@@ -456,6 +459,9 @@ function assertShape(hostText, out, personaText, base) {
   if ((out.match(/@adwmc\/helm-d/g) ?? []).length !== 1) throw new Error('preset must declare helmd exactly once')
   if (!out.includes('- id: preset-helmd')) throw new Error('entry row `- id: preset-helmd` missing')
   if (!out.includes("name: '@deepseek-ai/dsh-agent-preset'")) throw new Error('entry must declare @deepseek-ai/dsh-agent-preset')
+  if (/^\s*availability:\s*legacy\s*$/m.test(out)) {
+    throw new Error('helm-d preset must not inherit the host standard legacy availability')
+  }
 
   const basePrefix = ' '.repeat(base)
   const pStart = out.indexOf(`${basePrefix}- id: persona`)

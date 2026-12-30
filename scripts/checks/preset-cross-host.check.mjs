@@ -73,6 +73,7 @@ try {
     await report.check(`the generated preset declares helmd exactly once (${std.hosts[0]}…)`, () => {
       assert.equal((text.match(/@adwmc\/helm-d/g) ?? []).length, 1, 'helmd must be declared exactly once')
       assert.doesNotMatch(text, /agent-team/, 'team rows must not be present after the team removal')
+      assert.doesNotMatch(text, /^\s*availability:\s*legacy\s*$/m, 'helm-d must not inherit legacy availability')
     })
 
     await report.check(`skill-filesystem dirs resolve from the host entry (${std.hosts[0]}…)`, () => {

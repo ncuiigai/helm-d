@@ -11,7 +11,13 @@
 
 ## [Unreleased]
 
+## [0.7.5-fork.3] — 2026-12-30（恢复 helm-d 会话模式）
+
+### 修复
+
+- DSH 0.4.1 的 standard 预设带 `availability: legacy`，helm-d 生成器原样复制，导致 helm-d 预设被归入传统模式并在模式选择器默认隐藏。`gen-preset.mjs` 现在丢弃该字段并断言生成结果不含 `availability: legacy`，helm-d 作为自定义模式直接显示，不再依赖“启用传统模式”开关。
 - CI `host-runtime` 矩阵只保留最新 DSH `0.4.1-alpha.1`（原 0.3.0-rc.4/.5、0.4.0-alpha.1、0.4.1-alpha.1 四个版本），减少重复运行；peer 区间与样本检查不变。
+- 其余变更同 `0.7.5-fork.2`。
 
 ## [0.7.5-fork.2] — 2026-12-30（修复发布流水线检查）
 
