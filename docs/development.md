@@ -27,7 +27,7 @@ pnpm test:checks
 
 > `pnpm test:checks` 依赖 `packages/helmd/dist/*.js`。刚跑过 `repack.ps1` 时先 `pnpm build`。
 
-CI 的 `host-runtime` Windows 矩阵覆盖 dsh `0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1`，执行真实隔离宿主安装、shell 与重启验收；该任务不发送模型请求。
+CI 的 `host-runtime` Windows 矩阵只覆盖最新 dsh `0.4.1-alpha.1`，执行真实隔离宿主安装、shell 与重启验收；该任务不发送模型请求。
 
 CI 不把封印产物入库，也不执行上游的 `scripts/check-sealed.mjs`（它对照的是入库产物）；封印包由 `scripts/repack.ps1 -Development` 在 `dist-tgz/dev/` 生成并自动跑 `verify-pack --require-sealed`，不改工作区的 `dist/`。
 
