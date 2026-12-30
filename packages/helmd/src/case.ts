@@ -32,8 +32,16 @@ async function withCaseLock<T>(caseDir: string, ledger: 'evidence' | 'findings',
       await mkdir(lock)
       break
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-      if (Date.now() >= deadline) throw new Error(`case ledger locked: ${lock}; if no writer is running, remove the abandoned lock directory`)
+      const code = (error as NodeJS.ErrnoException).code
+      // Windows can briefly deny mkdir while a sibling process is removing the
+      // same lock directory; retry those transient denials like saveFindings
+      // does for rename, bounded by the same deadline.
+      const transient = code === 'EEXIST' || (process.platform === 'win32' && ['EPERM', 'EACCES', 'EBUSY'].includes(code ?? ''))
+      if (!transient) throw error
+      if (Date.now() >= deadline) {
+        if (code === 'EEXIST') throw new Error(`case ledger locked: ${lock}; if no writer is running, remove the abandoned lock directory`)
+        throw error
+      }
       await delay(10)
     }
   }
