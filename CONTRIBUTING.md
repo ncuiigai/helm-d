@@ -21,13 +21,16 @@ pnpm test:checks
 ```
 
 - `pnpm test:checks` 需要 `packages/helmd/dist/*.js`；刚 `repack` 后先 `pnpm build`。
+- 检查集为每项检查分配独立 `DSH_HOME`；`DSH_NODE_MODULES` 可指定目标宿主。CI 额外在四个通道的固定版本上执行隔离安装、真实 shell 与重启验收。
 - 没有安装 dsh 宿主时，依赖宿主的检查会 SKIP；CI 中属预期。
-- 涉及打包时追加：
+- 发布包真机验收见 [开发指南的隔离真机验收](docs/development.md#隔离真机验收)，使用独立宿主与数据目录，不在操作者 profile 中执行。
+- 涉及打包时，在仓库根目录追加（不改本地 `dist/`）：
 
-```bash
-.\scripts\repack.ps1
-node scripts/verify-pack.mjs --require-sealed
+```powershell
+pwsh -File scripts/repack.ps1 -Development
 ```
+
+产物在 `dist-tgz/dev/`，不可作为正式 release 资产；脚本内部执行 `verify-pack --require-sealed`。fork 不把封印产物入库，因此不跑上游的 `scripts/check-sealed.mjs`。正式打包要求干净的 `v<version>` checkout；版本化 tgz 已存在时拒绝覆盖。
 
 报告结果时写清"跑了什么、看到什么、还有什么没验证"。不要把未运行的检查写成 PASS。
 

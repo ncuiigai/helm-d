@@ -1,18 +1,33 @@
+param([switch]$Development, [switch]$Preflight)
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
-$out = Join-Path $repo "dist-tgz"
+$version = (Get-Content -LiteralPath (Join-Path $repo "packages/helmd/package.json") -Raw | ConvertFrom-Json).version
+if (-not $Development) {
+    $head = & git -C $repo rev-parse HEAD
+    $clean = -not (& git -C $repo status --porcelain --untracked-files=no)
+    $tagOk = $true
+    if (-not $Preflight) {
+        $tag = & git -C $repo rev-parse "v$version^{commit}" 2>$null
+        $tagOk = ($LASTEXITCODE -eq 0 -and $head -eq $tag)
+    }
+    if (-not $clean -or -not $tagOk) {
+        throw 'Release packaging requires a clean checkout at v<version>. Use -Development for isolated local artifacts.'
+    }
+}
+$out = Join-Path $repo $(if ($Development) { "dist-tgz/dev" } else { "dist-tgz" })
 Push-Location $repo
 try {
     . (Join-Path $repo "_env.ps1") | Out-Null
-    if (Test-Path $out) { Remove-Item -LiteralPath $out -Recurse -Force }
+    if (-not $Development -and (Test-Path $out)) { Remove-Item -LiteralPath $out -Recurse -Force }
     New-Item -ItemType Directory -Force $out | Out-Null
 
     # Preset anti-drift derivation (dsh >= 0.1.7): the preset is ONE composition
     # row, so the package ships its own patch file — packages/helmd/
     # preset.generated.patch.yml — generated from the installed host's OWN standard
-    # preset patch and loaded through dsh.bundle.patch. The human-edited sources are
-    # persona.txt and preset.yml only. Hand-copying produced incident 2026-08-26 —
-    # never reintroduce a manually authored copy, and never hand-edit the artifact.
+    # preset patch and loaded through dsh.bundle.patch. The human-edited sources
+    # are persona.txt and preset.yml only. Hand-copying produced incident
+    # 2026-08-26 — never reintroduce a manually authored copy, and never
+    # hand-edit the artifact.
     Write-Output "generating preset patch from the host standard..."
     node (Join-Path $repo "scripts\gen-preset.mjs")
     if ($LASTEXITCODE -ne 0) { throw "gen-preset failed (exit $LASTEXITCODE)" }
@@ -33,18 +48,21 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "build-sealed failed" }
     Write-Output "profiles sealed: presets/profiles.dat"
 
-    $version = (Get-Content (Join-Path $repo "packages\helmd\package.json") -Raw | ConvertFrom-Json).version
+    $expectedName = "adwmc-helm-d-$version.tgz"
+    if (-not $Development -and (Test-Path -LiteralPath (Join-Path $out $expectedName))) { throw "versioned archive already exists: $expectedName" }
     $line = pnpm pack --pack-destination $out 2>&1
     if ($LASTEXITCODE -ne 0) { $line | Select-Object -Last 10; throw "pnpm pack failed (exit $LASTEXITCODE)" }
 
     # `pnpm pack` names its output after the package. The fork publishes exactly
     # one asset, helm-d.tgz; keep the versioned file only as a local build input.
-    $versioned = Join-Path $out "adwmc-helm-d-$version.tgz"
+    $versioned = Join-Path $out $expectedName
     if (-not (Test-Path -LiteralPath $versioned)) { throw "expected packed file missing: $versioned" }
+    node (Join-Path $repo 'scripts/verify-pack.mjs') --tarball $versioned --require-sealed
+    if ($LASTEXITCODE -ne 0) { throw 'sealed package verification failed' }
     $asset = Join-Path $out "helm-d.tgz"
     Copy-Item -LiteralPath $versioned -Destination $asset -Force
     $hash = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
-    Write-Output "published asset: dist-tgz/helm-d.tgz (v$version)"
+    Write-Output "published asset: $out/helm-d.tgz (v$version)"
     Write-Output "sha256: $hash"
 
     Write-Output "--- packed ---"

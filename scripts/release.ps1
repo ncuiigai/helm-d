@@ -81,7 +81,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'check suite failed' }
 
     Write-Output '[5/6] seal and pack the single canonical asset'
-    & (Join-Path $repo 'scripts\repack.ps1')
+    & (Join-Path $repo 'scripts\repack.ps1') -Preflight
     if ($LASTEXITCODE -ne 0) { throw 'repack failed' }
     node scripts/verify-pack.mjs --require-sealed
     if ($LASTEXITCODE -ne 0) { throw 'verify-pack failed' }

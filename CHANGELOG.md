@@ -9,6 +9,30 @@
 > - `v0.1.4` 从未创建（tag / release / 本日志均无），版本线从 0.1.3 直接到 0.1.5。
 > - 2026-11-02 仓库公开历史被压平为单个"初始提交（历史归档）"提交，0.5.2 及更早的 tag 均指向该提交；这些版本的条目日期取自原私有历史，**不可再经 git 核验**，以 GitHub Releases 页面的 `published_at` 为准。
 
+## [Unreleased]
+
+## [0.7.5-fork.1] — 2026-12-30（同步上游 v0.7.5 · 适配 DSH 0.4.1-alpha.1）
+
+### 同步上游
+
+- 合并上游 v0.7.5（`1f4b97f`）：0.3.0-rc.3/.4/.5 与 0.4.0-alpha.1 适配、Case 原子写入与文件锁、工作台轮询与错误处理、流式多文本块顺序、更新脚本摘要校验、隔离验收入口 `scripts/verify-machine.mjs` 等修复；完整条目见下方 `[0.7.5]`。
+- fork 保留创作写作档位与发布工具链；上游条目里的 `helmd.tgz` / 三资产流程不适用于本 fork，本 fork 仍只发布单一 `helm-d.tgz`。
+
+### 适配
+
+- 兼容声明扩到 DSH `0.4.1-alpha.1`：`dsh-settings` / `dsh-tools` peer 追加 `>=0.4.1-alpha.1 <0.4.2-0`，cordis 追加 `>=4.3.1-alpha.1 <4.4.0-0`，schemastery 追加 `>=3.21.1-alpha.1 <3.22.0-0`。
+- 宿主样本新增 `0.4.1-alpha.1`：standard `f5e092409871…`、UI token 契约 `c81925810c20…`（590 条声明）、cordis `4.3.1-alpha.1`、schemastery `3.21.1-alpha.1`；manifest 现为 31 个宿主样本。
+- 按 0.4.0-alpha.1→0.4.1-alpha.1 的升级指南逐项核对，helm-d 未使用被改名或移除的 API；无需代码改动。
+- `preset.generated.patch.yml` 按 `0.4.1-alpha.1` standard 重新生成。
+
+### 验证
+
+- `pnpm install --frozen-lockfile`、`pnpm build`、`pnpm typecheck` 通过（Node 24.22.3 / pnpm 11.7.0）。
+- 把桌面 0.4.1-alpha.1 的 `resources/app.asar` 内 `dsh/node_modules` 解到临时目录、设 `DSH_NODE_MODULES` 后，`node scripts/checks/run-all.mjs` 为 45/45 PASS（含 8 项 host-seam）；修复了合并后暴露的 0.4.1 回归——上游新增的 catalog filter 清理只挂在 `host.on('dispose')`，在 Cordis 4.3 下 scope 释放不触发，已补 `ctx.effect` 清理。
+- `node scripts/gen-preset.mjs --check`、`node scripts/verify-pack.mjs --require-sealed`、`node scripts/check-tarball.mjs dist-tgz/helm-d.tgz fiction` 通过；`preset.generated.patch.yml` 头部为 `host=f5e092409871…`。fork 不把封印产物入库，CI 不执行上游的 `scripts/check-sealed.mjs`。
+- `scripts/repack.ps1` 产出 `dist-tgz/helm-d.tgz`（4,655,886 字节，13 文件，本地 sha256 `fa5fe2cd9db40e0a5239591da1927fd995783ddb522f6b67a9d92e00dc86b731`；封印使用随机 IV，与 CI 哈希不同）。
+- 装回 desktop profile 后 `plugin_manager list_bundles` 显示 `@adwmc/helm-d` 0.7.5-fork.1 无兼容错误，`helmd-health` 与 `preset-helmd` 两行 active；未冷启动、未跑真实模型任务、未目视工作台 UI。
+
 ## [0.7.4-fork.3] — 2026-12-24（fork 收敛：首轮工具锚定回归上游实现）
 
 ### 变更
@@ -127,6 +151,142 @@
 - `pnpm build` / `pnpm typecheck` 通过，`run-all.mjs` 为 43 PASS，`build-sealed` 与 `verify-pack --require-sealed` 通过（12 文件、109 个封印 payload 文件）。
 - 本机无 `artifacts.mjs` 可识别的全局 dsh 宿主，上游新增的 `host-prompt-contract` 在本机为 SKIP，其断言未在本机实际执行。
 - 合并后仅本地提交，尚未推送、未打 tag、未发布；安装到真实 profile 未执行。
+
+## [0.7.5] — 2026-12-24
+
+### 修复
+
+- 适配 dsh `0.3.0-rc.3/.4/.5` 与精确版本 `0.4.0-alpha.1`；同步宿主 preset / UI 契约样本与已安装前端检查，隔离检查集的会话数据目录。
+- Windows Case 结论原子替换对短暂共享冲突有界重试，永久失败仍报错并保留原账本。
+- Case 创建原子占用目录；拒绝同名样本覆盖；同 Case 的证据与结论写入使用文件锁，证据编号核对磁盘，结论文件原子替换；中文标题参与结论去重。
+- 设置写入失败返回错误；更新脚本的检查模式不再清理旧依赖；Node CLI 的宿主 standard 定位优先于旁装桌面版本。
+- 工作台切换会话时撤销旧轮询请求并清空旧会话数据，忽略过期响应。
+- Case 结论默认候选；合并不隐式晋升，分诊更新继续遵守置信度、证据数与 CVSS 约束。
+- 安装器先校验归档，再通过标准输出创建普通文件；拒绝链接、特殊文件与重复路径，下载和展开均有大小上限。
+- 工作台逐接口保留旧数据并显示失败；标签切换保留表单和筛选；资产选择、设置同步与范围校验、缺失安装提示、外链协议与门禁操作错误处理同步修正。
+- 流式处理保留多文本块事件顺序，减少普通分析文本误判，重试不再改写既往消息；移除虚构既往任务历史的运行时注入。
+- 参考回执写入失败返回可见警告并保留正文；封印参考支持省略扩展名与唯一文件名；目录工具拒绝继承属性。
+- ASAR 定位仅读取头部与指定条目；更新脚本校验发布资产摘要，兼容 Git Bash 和含单引号的安装路径；Star 设备流支持后台重试与取消。
+- 正式打包要求版本 tag 与干净源码一致，不清空历史 tgz；开发包单独输出，CI 校验封印内容与源码一致性。
+- 首轮工具目录过滤覆盖 agent 本地注册工具：新版宿主的 `restrict()` 仅限制继承工具，额外在最终 `getAll(agent)` 目录应用四工具锚定；晋升与卸载后恢复，不改变其它 agent 或工具执行路径。
+- 移除 `references/native/heap-exploitation.md` 中指向被隔离占位包的 `pip install heapinspect`（#19），改为说明从 `https://github.com/matrix1001/heapinspect` 源码运行且勿从 PyPI 安装该包名。
+
+### 开发
+
+- 新增 `scripts/verify-machine.mjs` 隔离验收入口：候选 tgz 安装、冷启动与重启、真实 preset/工具/Case 检查、健康 API、旧快照自愈与 JSON 报告；使用独立 `DSH_HOME`、pnpm store 和复制安装。`scripts/machine-electron-probe.mjs` 提供真实 Electron 下的 asar/自愈/生成器探针。均不发送模型请求。
+
+### 验证
+
+- `pnpm build` / `pnpm typecheck` 通过；`pnpm test:checks` 44/44 PASS（Node `v26.14.0`，隔离 `DSH_HOME`）。
+- `node scripts/gen-preset.mjs --check` 与 `node scripts/check-sealed.mjs` PASS。
+- `.\scripts\repack.ps1` 产出 3 个一致 tgz（`4712739` 字节，sha256 `c547215db55792c467e585c15725779cabe09e731f1ae7e2ae5171ed0860a982`）；`verify-pack --require-sealed` PASS（12 文件、103 个封印 payload 文件、391 个封印参考文件、无明文 persona/references/scripts）。
+- `node scripts/verify-machine.mjs` 隔离真机验收（同一正式包，不发模型请求）：
+  - dsh `0.3.0-rc.4`：PASS（冷启动与重启 `health OK`，指纹 `c218f397bd59`，25 rows，7/7 探针断言）。
+  - dsh `0.3.0-rc.5`：PASS（冷启动与重启 `health OK`，指纹 `c218f397bd59`，25 rows，7/7 探针断言）。
+  - dsh `0.4.0-alpha.1`：PASS（冷启动 `HOST_UPGRADED → OK` / `RESTART_REQUIRED`，重启后 `health OK`，指纹 `9319099c4137`，28 rows，7/7 探针断言）。
+- 未验证：真实模型端到端任务；最新完整桌面 UI；Linux / macOS 新宿主运行；`v0.7.5` 包未单独重跑 Electron 探针（此前开发包已验证通过）。
+
+## [0.7.4] — 2026-12-16（Electron 桌面运行时自愈修复）
+
+### 修复
+
+- **Electron 桌面运行时 asar 读取**：`readAsarEntry()` 先读 Electron 虚拟路径 `join(archive, entry)`，失败再回退原始 asar 字节解析；`scripts/gen-preset.mjs` 与包内副本同步。修复 DSH 0.3.0-rc.2 桌面版 health 定位 `app.asar` 内宿主 standard 失败（`status: UNKNOWN` / `autoHeal: off`）导致旧快照 `tool-office` 行 `never started`、helm-d 预设加载失败的问题。`host-asar` 增加 Electron 风格目录归档回归用例。
+- **preset 内 skill 路径解析（issue #18）**：生成 preset 时把宿主 standard 的 `createRequire(baseUrl)` 改写为 `createRequire(realpath(process.argv[1]) 或 process.argv[1])`，修复 helm-d 预设复制进 profile 后 `skill-filesystem.customSkillDirs` 解析不到 `@deepseek-ai/dsh-agent-preset/package.json` 的问题（含 pnpm `.bin` 符号链接布局）；`preset-cross-host` 检查新增断言。
+- 文档：README / README.en 兼容表与 `docs/development.md` 区分 Node CLI 与 Electron 桌面运行时；`AGENTS.md` / `MAINTENANCE.md` 验证深度同步为 v0.7.4。
+- 发布产物：`preset.generated.patch.yml` 按当前宿主（dsh 0.3.0-rc.2 standard `c218f397bd59`）重新生成，旧快照的 `tool-office` 行不再出现在新包；旧宿主安装时按宿主 standard 指纹重新生成。
+
+### 验证
+
+- `pnpm build` / `pnpm typecheck` 通过；`pnpm test:checks` 无宿主环境 36 PASS + 8 SKIP；`DSH_NODE_MODULES` 指向 dsh 0.3.0-rc.2 宿主包时 44/44 PASS（含新的 Electron 风格目录归档用例）。
+- 真实 Electron 桌面运行时（`D:\dsh\DeepSeek Harness.exe`，`ELECTRON_RUN_AS_NODE`）：对旧快照副本（desktop profile 0.7.3，`e40bb192ed3b`，含 `tool-office`）调用 `evaluateHealth()` → `hostPath: D:\dsh\resources\app.asar!dsh/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml`，`HOST_UPGRADED → OK`，产物头 `c218f397bd59`，`tool-office` 行消失。
+- Node CLI 隔离发布验证：`dsh@0.3.0-rc.2` + 隔离 `DSH_HOME` 安装 sealed v0.7.4 tgz，`dsh web --no-open --port 19371` 冷启动；`/api/helmd/health` HTTP 200 / `status: OK`（version 0.7.4，hostFingerprint / presetFingerprint `c218f397bd59`，autoHeal off——打包 preset 已对齐当前 standard）；`/api/helmd/tools`、`/api/helmd/tools/catalog`、`/api/helmd/profile`、`/api/helmd/settings`、`/api/helmd/intercept` HTTP 200。
+- 隔离宿主 preset 激活（issue #18，Node CLI 0.3.0-rc.2）：诊断插件读取 `agentPresets.list()` 时 `helmd` 无 `broken`；`compositionInventory()` 中 29 个启用行 `fiberState=2`（2 个禁用行），`skill-filesystem` 与 `tool-document` 均在列。
+- 打包：`repack.ps1` 产出 3 个 tgz；`verify-pack --require-sealed` PASS（npm pack 12 文件、106 个封印 payload 文件、无明文 persona/references/scripts）。
+- 未验证：真实模型会话端到端；`0.2.3-alpha.3/.4`、`0.3.0-alpha.1/rc.1` 未逐一冷启动；真实桌面应用完整重启由用户重新安装插件时验证。
+
+## [0.7.3] — 2026-12-16（dsh 新版本适配 · AI 安全参考扩库 · 工具清洗移除）
+
+### 移除
+
+- 移除工具描述清洗层（`src/tool-wash.ts` 与 `applyDescriptionWash` 调用）：宿主工具描述不再被改写；`SECURITY.md`、`docs/architecture.md` 同步删除该能力说明。
+- README / README.en 删除「致谢 / Acknowledgements」节；`presets/boost.txt` 的来源署名保留在 License 段与 DISCLAIMER，参考文件头保留自身借鉴来源。
+
+### 文档
+
+- 新增「技能融入」规则（`docs/development.md`）：外部 skill 按「先提案 → 许可红线 → claim 级先审后写 → 写进 references → 落地检查」流程处理；许可按 MIT / Apache-2.0、GPL / AGPL、CC BY-SA、自定义、无许可分档；记录来源行、E0–E4 证据等级、前提质量与处置；落地检查涵盖 `gen:refs` / `check:refs`、`references.dat` 重封、已下线工具名与本地路径清零、计数同步与真实任务路由验证。`AGENTS.md` §12.4 与 `CONTRIBUTING.md` §5 已加指向。
+
+### AI 安全参考
+
+- 引入 haoit/llm-pentest（MIT，commit 1694aab4）的 22 篇参考（基础分册 + S01–S21 补编）到 `references/ai-security/`；新增 `system-prompt-leakage.md`（系统提示词泄漏与提取打法：侦察、探针族、多轮升级、成功判定、自动化与防御）与 `system-prompt-leak-probes.md`（按族分组的提取探针库，含具体模板），以及 `ai-app-security-audit.md`（合并 UnboundCompute/security-agent-skills MIT 与 mukul975/Anthropic-Cybersecurity-Skills Apache-2.0 的 22 个审计/检测 skill 清单）。
+- 系统提示词提取资料另补：JohnnyFerranteTech/llm-security-payloads（MIT）与 CVEasy/cveasy-chatbot-pentest（MIT）的探针/判定标记、LouisShark/chatgpt_system_prompt（MIT）与 langgptai/LLM-Jailbreaks（Apache-2.0）的提取知识；公开泄露合集仅作验证对照。
+- 新增 `system-prompt-leak-skill.md`：JustAsk（x-zheng16/JustAsk，README 声明 MIT，commit 860537b1）的 14 个单轮技能（L1–L14）+ 15 个多轮技能（H1–H15）、层级组合记法、说服包装模板、UCB 选择与 cross-verify / self-consistent 验证口径。
+- `ai-security` 参考 17 → 43 篇，总正文 353 → 379；索引新增「系统提示词泄漏与提取」「智能体、MCP 与工具面」「模型、多模态与供应链」分组与任务路由；README / README.en / AGENTS / docs 计数同步；`references.dat` 重新封印。
+
+### 适配
+- **支持 dsh `0.2.3-alpha.3/.4` 与 `0.3.0-alpha.1/rc.1/rc.2`**：宿主样本 21 → 26（新增 1 份 standard fixture、2 份 token 契约 fixture，现为 10 份唯一 standard / 9 份唯一 token 契约）。
+- **peer 范围**：`dsh-settings` / `dsh-tools` 扩到 `0.2.3` 线与 `0.3.0` 线（`<0.2.4-0` / `<0.3.1-0`）；`cordis` 补 `>=4.2.0-alpha.2 <4.2.0`；`schemastery` 补 `>=3.20.0-alpha.2 <3.20.0`。
+- **首轮工具锚定适配 dsh 0.2.3-alpha.3+**：这些宿主的 `ToolsService.resolve` 已移除，改由 `agent.ctx.tools.restrict({ allow })` 逐 agent 收窄首轮工具集，在 `tool/call` / `assistant/message` 晋升事件后解除；`agent/created`、`agent/status`、`session/event` 三条路径都覆盖，旧宿主继续走 `tools.resolve` 包装。新增 `bootstrap-restrict` 检查（检查集 43 → 44 项）。
+- `peer-range` 检查的区间外样例改为 `0.2.4-alpha.1` / `0.2.4` / `0.3.1-alpha.1` / `0.3.1` / `0.4.0`，并断言 `0.3.0` 标准指纹与 `0.2.3-alpha.2` 不同。
+- 工作台 `GET /api/helmd/tools` 兼容 0.3.0 的 `tools.getAll()`（旧宿主仍走 `schemas()`），修复新宿主工具列表 500；在宿主提供 `agents` 服务时按当前会话 agent（或最近 live agent）取作用域内工具，`/api/helmd/tools` 请求带 `sessionId`。`api-routes` 检查新增无 `schemas()` 回退与 agent 作用域两条用例。健康自愈提示与注释中的首轮工具锚定同步为 4 工具。
+- 宿主 standard 定位新增从运行中 CLI 入口（`process.argv[1]` 的 `@deepseek-ai/dsh` 包树）探测相邻 `dsh-web-app` / `dsh-agent-presets`，覆盖 npm-flat 与 pnpm 虚拟 store 布局；自愈子进程显式传入已定位的 `DSH_HOST_STANDARD_YML`。
+- `profile-switch` 检查的真实宿主 registry 构造改用 `SystemPrompt.Config(...)`（0.3.0-alpha.1+ 构造函数要求 schema 对象），修复新宿主上真实组装用例抛 `reading 'get'`。
+- `scripts/repack.ps1` 的 `npm run build` 改用 `Push-Location` / `Pop-Location`，脚本结束时调用方当前目录保持在仓库根。
+- **边界**：`0.2.3-alpha.3/.4` 与 `0.3.0-alpha.1/rc.1` 只做发布包 peer / preset / token 样本回归，未逐一安装/冷启动；`0.3.0-rc.2` 完成宿主包检查集与隔离安装、冷启动（见「验证」）；真实模型端到端未验证。
+
+### 验证
+
+- `pnpm build` / `pnpm typecheck` 通过。
+- `pnpm test:checks`：无宿主环境 36 PASS + 8 SKIP；`DSH_NODE_MODULES` 指向本地安装的 dsh 0.3.0-rc.2 宿主包（npm 发布包）时 44/44 PASS（`host-prompt-contract` 两项 `Session.create` 断言显式跳过，改用真实 `ToolStep` / `restrict` 路径；`profile-switch` 的真实宿主 registry 用例通过）；`0.2.3-alpha.2` 宿主包此前已验证 44/44。
+- 真实 `0.3.0-rc.2` 宿主类（`ToolsService` / `ToolStep` / `dsh-scope`）冒烟：首轮只可见 4 个锚定工具，晋升后恢复全量目录，另一个 agent 不受限制。
+- 隔离发布包验证（Node CLI 运行时）：`dsh@0.3.0-rc.2` + 隔离 `DSH_HOME` 中 `dsh plugin --profile web add` 安装 sealed tgz，`dsh web --no-open --port 19371` 冷启动；`/api/helmd/health` HTTP 200 / `status: OK`（自愈 `HOST_UPGRADED → OK`，hostFingerprint `c218f397bd59`），`/api/helmd/tools`、`/api/helmd/tools/catalog`、`/api/helmd/profile`、`/api/helmd/settings` 等接口 HTTP 200。
+- 打包：`repack.ps1` 产出 3 个 tgz；`verify-pack --require-sealed` PASS（npm pack 12 文件、106 个封印 payload 文件、无明文 persona/references/scripts）。
+- AI 安全参考扩库：`pnpm gen:refs` / `pnpm check:refs` 通过（ai-security 43 篇、总正文 379 篇、9 个索引）；`references.dat` 重新封印（391 files）。
+- 未验证：真实模型会话端到端；`0.2.3-alpha.3/.4`、`0.3.0-alpha.1/rc.1` 未单独安装/冷启动。
+
+### 工具
+
+- toolbox catalog 新增 `sedict`（SocialEngineeringDictionaryGenerator，MIT，manual）：单文件 HTML 社会工程学密码字典生成器；上游没有 GitHub Release，条目只给克隆 + 浏览器打开说明，不代装。
+
+## [0.7.2] — 2026-12-14（证据链修复 · gpt-6x 移除 · references 对齐）
+
+### 支持
+
+- 已支持最新 **ds4.1f（1214）**；人格档位为 `ds4.1f` / `stealth` / `redteam-max` 三档。
+
+### 文档
+
+- `docs/` 清理：31 个只面向开发者的历史 / 设计文档移入本地 `dev-docs/`（已加入 `.gitignore`，不入库），其中 6 组按主题合并为 6 个文件（原文一字未改，仅加目录头与分隔）；`docs/` 只保留 README / CONTRIBUTING / MAINTENANCE / `scripts/checks/install-url.check.mjs` 直接引用的 8 个文档。
+- README / README.en 移除 `docs/design/MASTER-PLAN-PRO-RE-PENTEST.md` 链接；MAINTENANCE 的 preset 护栏改指本地 `dev-docs/incident-2026-08-26-preset-stale-generation.md`（注明不入库）。
+- CHANGELOG 历史条目里的 `docs/...` 路径按当时事实保留，不回改；`dev-docs/` 内的旧路径 → 新路径对照表见 `dev-docs/README.md`。
+
+### 修复
+
+- **`end_case` 不再毁掉 finding / hypothesis 注册表**：`listLooseFilesInCase` 的 case 根白名单加入 `findings.json` 与 `hypotheses.json`，关闭时的自动清扫不再把它们搬进 `evidence/`（原先关闭后 manifest 与后续 `update_finding` 都会读到降级的 `findings.md`）。
+- **E-id 口径统一**：扫描、校验、计数、去重、引用审计的正则统一为 `\d+`，证据列表与 meta 改为按数字排序；证据数 ≥1000 时不再出现编号覆盖、合法引用被判未知、链头取错。
+- `record_finding` 合并分支补写 `repro`；`record_hypothesis` 按已有 id 的最大编号分配新 id，并在工具层校验 `evidence_ids` 存在。
+- 引用中只要含手工导入证据（`manual_*`），finding 默认状态回到 `candidate`（原先用 `every()`，混一条样本哈希证据就会被判成已验证）。
+- `begin_case` / `case_status` 的 `root` 必须落在会话工作区内（`assertWithinRoot` 围栏，Windows 忽略盘符大小写）。
+- `analysis_mode` 的 lite 档不再点名已下线的 `triage_artifact` / `hash_artifact` / `scan_strings` / `detect_packer`；references 正文同样不再指示已下线内置工具（17 个文件，`references.dat` 已按源重新封印）。
+- `gate.ts` 的 persona / boost 动态 section 补 `interpolate: false`（与 `docs/development.md` 的宿主契约一致）。
+- `persist` 保存证据失败时返回原结果 + 警告，不再把成功的工具调用变成异常。
+- `HELMD_STREAM_RETRIES` 非数字时回退 3（原先得到 `NaN`，重试阶梯失去上限）。
+- 输入归一化给 ASCII 词加词边界、长词优先（`esp32` / `DLL注入` / `破解版` 不再被拆词替换）。
+- 工作台轮询改为检查 `r.ok`，接口失败计入失败数并显示横幅；About 页许可声明由 MIT 改为 AGPL-3.0-or-later。
+- `pnpm test:checks` 汇总区分 PASS 与 SKIP（`skip()` 使用专用退出码 3），不再把跳过计成通过。
+- 文档与实现对齐：`docs/principles.md`、`docs/architecture.md`、`MAINTENANCE.md`、`DISCLAIMER`（中英）、README（中英）的首轮工具、档位、Team、installer、peer 范围、出站范围与 BoosterX 方法体数字（31,644 / 32,316）。
+
+### 移除
+
+- **删除 `gpt-6x` 档位（完整）**：`presets/profiles/gpt-6x.md` 源文件、`build-profiles.mjs` 的 `NAMES` 条目、`profiles.dat` 中的封印条目（已按源重新生成，现为 3 档 `ds4.1f` / `stealth` / `redteam-max` + boost 尾块）、工作台 `client.js` 的 `PROFILE_META` 条目与 About 页兜底文案、`profile-switch` 检查的档位断言；README / README.en / AGENTS.md 的「四档」表述同步改为三档。
+- 已把 `gpt-6x` 设为当前档位的安装：`getActiveProfileId()` 因目录中不再有该 id 自动回落到 `ds4.1f`；`POST /api/helmd/profile {"id":"gpt-6x"}` 现在按未知档位拒绝（`unknown profile`）。
+- 删除 `scripts/test-caseflow.mjs`（死脚本，断言已删除的 `find_tool` 等）与被跟踪的备份文件 `packages/helmd/client.js.bak`。
+
+### 验证与边界
+
+- `pnpm build` / `pnpm typecheck` 通过；`pnpm test:checks` 为 35 PASS + 8 SKIP（宿主相关检查在本机没有可观察的 dsh 安装时 SKIP，**不等于宿主验证通过**；汇总行现在区分 PASS 与 SKIP）。
+- `repack.ps1` 以本机桌面宿主的 standard 为源重新生成 preset，产物与仓库一致（`unchanged`）；`node scripts/verify-pack.mjs --require-sealed` 通过（npm pack 12 文件、109 个封印 payload 文件、无明文 persona/references/scripts）。
+- `references.dat` / `profiles.dat` 按源重新封印；`references-index` 与 `legacy-native-sync` 检查通过。
+- **未验证**：隔离 profile 安装 + 冷启动（本机没有可用的 `dsh` CLI）；真实模型会话端到端；`begin_case` / `case_status` 的 `root` 围栏与 E-id 口径统一只做了静态实现与类型检查，未做并发与超长 case 实测。
 
 ## [0.7.1] — 2026-11-29（fix：宿主提示词契约与会话状态修复）
 

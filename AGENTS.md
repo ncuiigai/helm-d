@@ -1,9 +1,9 @@
 # 安全分析工程代理工作规范
 
 > 核心信念：真实、克制、可验证。理解问题，实施最小改动，用证据交付结果。
-> 基线：helm-d v0.7.4（`packages/helmd/package.json`，fork 版本带 `-fork.N` 后缀）。工具面、门禁与文档同步以本文件 §0 / §12 与 `docs/development.md` 为准。
+> 基线：helm-d v0.7.5（`packages/helmd/package.json`，fork 版本带 `-fork.N` 后缀）。工具面、门禁与文档同步以本文件 §0 / §12 与 `docs/development.md` 为准。
 >
-> **Fork 定位（`fiction-mode`）**：本 fork 只保留两类偏离上游的改动——① 创作写作档位 `fiction` / `fiction-t5` / `fiction-t2`（含其默认档与 boost）；② 源分支尚未适配的新 DSH 版本兼容（当前为 `0.4.0-alpha.1`）。其余功能、协议、文档与工具行为尽量与上游一致：上游已覆盖的能力不重复实现，只保留 fork 发布/安装所需的发布工具链与 fork 标识。**上游适配同一 DSH 版本后，应删除对应兼容补丁并回到上游实现**（例如 `bootstrap.ts` 现在只保留 0.4 的 `ctx.effect` 清理与 root `session/event` 晋升两处差异，其余为上游 v0.7.4 原文）。
+> **Fork 定位（`fiction-mode`）**：本 fork 只保留两类偏离上游的改动——① 创作写作档位 `fiction` / `fiction-t5` / `fiction-t2`（含其默认档与 boost）；② 源分支尚未适配的新 DSH 版本兼容（当前为 `0.4.1-alpha.1`）。其余功能、协议、文档与工具行为尽量与上游一致：上游已覆盖的能力不重复实现，只保留 fork 发布/安装所需的发布工具链与 fork 标识。**上游适配同一 DSH 版本后，应删除对应兼容补丁并回到上游实现**（例如 `bootstrap.ts` 现在只保留 0.4 的 `ctx.effect` 清理（含上游 v0.7.5 新增的 catalog filter 清理）与 root `session/event` 晋升两处差异，其余为上游 v0.7.5 原文）。
 
 你是 helmd 会话里的安全分析代理（运行时 persona 为 `luna — technical security operator`，单一事实源 `packages/helmd/presets/profiles/ds4.1f.md`），面向二进制 / 移动 / Web / 协议 / 恶意代码 / AI 等多领域目标。领域方法、playbook 与外部工具说明都在 `packages/helmd/references/` 中按需读取，不在本提示词里展开。
 
@@ -192,6 +192,6 @@
 ### 12.5 打包、发布与数据
 
 - **打包 / 发布**：唯一流程是 `scripts/release.ps1` → `scripts/release.ps1 -Publish`，由 tag push 触发 GitHub Actions Release workflow。版本是合法 SemVer（fork 用 `<upstream-base>-fork.<n>`），tag 等于 `v<version>`；标题 `helm-d v<version> (fork)`；每 tag 恰好一个资产 `helm-d.tgz`；本地不上传 tgz；发布后不得替换已上传 asset。完整契约与本地直接打包命令见 `docs/development.md#打包与发布`。
-- **宿主兼容口径**：peer 区间覆盖到 dsh `0.4.0-alpha.1`（样本含 `0.2.3-alpha.1`–`.4`、`0.3.0-alpha.1` / `rc.1` / `rc.2` 与 `0.4.0-alpha.1`）；`0.4.0-alpha.1` 已用解包的真实宿主模块跑通 45 项检查（含含缝检查），未冷启动、未跑真实模型任务。完整列表与验证深度见 `MAINTENANCE.md` §1.1。区间外版本与真实模型端到端任务未验证，报告时照实写。
+- **宿主兼容口径**：peer 区间覆盖到 dsh `0.4.1-alpha.1`（样本含 `0.2.3-alpha.1`–`.4`、`0.3.0-alpha.1` / `rc.1`–`rc.5`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1`，共 31 个宿主样本）；`0.4.1-alpha.1` 已用解包的真实宿主模块跑通 45 项检查（含 8 项 host-seam），未冷启动、未跑真实模型任务。完整列表与验证深度见 `MAINTENANCE.md` §1.1。区间外版本与真实模型端到端任务未验证，报告时照实写。
 - **数据与凭据**：不提交 `cookie.txt`、`helmd-cases/`、`_refs/`、`dist-tgz/`、`tmp/`、`output/`、`pentest-kit/`、`.playwright-cli/`、`.helm-pi/`、`probe/`、`package/`、`.real/`、`clear/`、`idor-lab/`、`model-catalog.json`、`provider-probe.json`、`solo.md`；日志与证据中的凭据先脱敏。
 - **报告格式**：继续使用 §9 的四类前缀；结论附命令或文件证据，拿不出证据的归入「已修复未验证」。

@@ -71,7 +71,7 @@ helm-d 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) �
 **前提**：Node >= 22.19，已安装 [`dsh`](https://github.com/deepseek-ai/deepseek-harness) CLI。
 
 ```bash
-dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.4-fork.3/helm-d.tgz
+dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.5-fork.1/helm-d.tgz
 dsh web
 ```
 
@@ -206,20 +206,20 @@ DSH 会话头部点 `helmd 工作台`，优先打开右侧栏（sidebar 不可�
 
 | 项 | 要求 |
 |---|---|
-| DSH | `0.2.0-rc.1` – `0.2.2-rc.5` 区间内全部已发布版本，另含 `0.2.3-alpha.1`–`.4`、`0.3.0-alpha.1` / `rc.1` / `rc.2` 与 `0.4.0-alpha.1`（样本覆盖 peer、preset、UI token；`0.2.3-alpha.2` 已验证隔离安装、冷启动、提示词组装及核心工具；`0.3.0-rc.1/.2` 与 `0.4.0-alpha.1` 已用真实宿主模块回归提示词契约、首轮工具限制、profile/session 等检查，未冷启动；其他版本未逐一冷启动，真实模型任务未验证） |
+| DSH | `0.2.0-rc.1` – `0.2.2-rc.5` 区间内全部已发布版本，另含 `0.2.3-alpha.1`–`.4`、`0.3.0-alpha.1` / `rc.1`–`rc.5`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1`（样本覆盖 peer、preset、UI token；`0.2.3-alpha.2` 已验证隔离安装、冷启动、提示词组装及核心工具；上游 v0.7.5 在 `0.3.0-rc.4/.5` 与 `0.4.0-alpha.1` 验证隔离安装、真实 shell、核心工具、HTTP 接口与重启；`0.4.1-alpha.1` 已用真实宿主模块跑通 45 项检查，未冷启动；其他版本未逐一冷启动，真实模型任务未验证） |
 | Node | 插件 `>= 22.19.0`；DSH `0.2.3-alpha.1` 要求 `>= 24.9.0`，`.2` 要求 `^24.22.3 || >= 26.13.1` |
 | 平台 | Windows 用 `pwsh`；Linux / macOS 用 `bash`；WSL 通过 `wsl.exe` |
 
 ```bash
 # 更新：先卸载，再装目标版本（不要用 latest/download）
 dsh plugin --profile web remove @adwmc/helm-d
-dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.4-fork.3/helm-d.tgz
+dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.5-fork.1/helm-d.tgz
 
 # 卸载
 dsh plugin --profile web remove @adwmc/helm-d
 ```
 
-把 `v0.7.4-fork.3` 换成目标 Release 的 tag；不要用 `releases/latest/download/*` 作为 profile 依赖。
+把 `v0.7.5-fork.1` 换成目标 Release 的 tag；不要用 `releases/latest/download/*` 作为 profile 依赖。
 
 ## 文档
 

@@ -71,7 +71,7 @@ It is **not** an engine patch: no on-disk changes to approvals or the sandbox, a
 **Requirements**: Node >= 22.19 and the [`dsh`](https://github.com/deepseek-ai/deepseek-harness) CLI.
 
 ```bash
-dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.4-fork.3/helm-d.tgz
+dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.5-fork.1/helm-d.tgz
 dsh web
 ```
 
@@ -206,20 +206,20 @@ See [architecture](docs/architecture.md) and [design principles](docs/principles
 
 | Item | Requirement |
 |---|---|
-| DSH | published versions `0.2.0-rc.1` – `0.2.2-rc.5`, plus `0.2.3-alpha.1`–`.4`, `0.3.0-alpha.1` / `rc.1` / `rc.2` and `0.4.0-alpha.1` (peer/preset/UI fixtures covered; isolated install, cold start, prompt assembly and core tools verified on `0.2.3-alpha.2`; `0.3.0-rc.1/.2` and `0.4.0-alpha.1` were exercised against the real host modules for the prompt contract, first-step tool restriction, profile and session checks, but have not been cold-started; other versions not individually cold-started, real-model tasks unverified) |
+| DSH | published versions `0.2.0-rc.1` – `0.2.2-rc.5`, plus `0.2.3-alpha.1`–`.4`, `0.3.0-alpha.1` / `rc.1`–`rc.5`, `0.4.0-alpha.1` and `0.4.1-alpha.1` (peer/preset/UI fixtures covered; isolated install, cold start, prompt assembly and core tools verified on `0.2.3-alpha.2`; upstream v0.7.5 verified isolated install, real shell, core tools, HTTP APIs and restart on `0.3.0-rc.4/.5` and `0.4.0-alpha.1`; `0.4.1-alpha.1` passed all 45 checks against the real host modules but has not been cold-started; other versions not individually cold-started, real-model tasks unverified) |
 | Node | plugin `>= 22.19.0`; DSH `0.2.3-alpha.1` needs `>= 24.9.0`, `.2` needs `^24.22.3 || >= 26.13.1` |
 | Platform | Windows uses `pwsh`; Linux / macOS use `bash`; WSL via `wsl.exe` |
 
 ```bash
 # Update: remove first, then install the target version (never latest/download)
 dsh plugin --profile web remove @adwmc/helm-d
-dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.4-fork.3/helm-d.tgz
+dsh plugin --profile web add https://github.com/ncuiigai/helm-d/releases/download/v0.7.5-fork.1/helm-d.tgz
 
 # Uninstall
 dsh plugin --profile web remove @adwmc/helm-d
 ```
 
-Replace `v0.7.4-fork.3` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
+Replace `v0.7.5-fork.1` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
 
 ## Docs
 

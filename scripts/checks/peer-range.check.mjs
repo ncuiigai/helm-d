@@ -1,5 +1,5 @@
 // Subject: the plugin's peer ranges must admit every published dsh host through
-// the supported hosts through 0.4.0-alpha.1 — under BOTH semver semantics,
+// the supported hosts through 0.4.1-alpha.1 — under BOTH semver semantics,
 // because the host's compatibility verdict (dsh-app-boot's
 // evaluatePluginCompatibility) could not be read locally: node-semver's default
 // refuses a prerelease unless a comparator shares its [major,minor,patch]
@@ -60,7 +60,7 @@ await report.check('cordis / schemastery peers admit every version a host tree c
 
 await report.check('versions beyond the interval stay excluded under both semantics', () => {
   const range = pkg.peerDependencies['@deepseek-ai/dsh-settings']
-  for (const version of ['0.2.4-alpha.1', '0.2.4', '0.3.1-alpha.1', '0.3.1', '0.4.1-alpha.1', '0.4.1', '0.5.0-alpha.1', '0.5.0']) {
+  for (const version of ['0.2.4-alpha.1', '0.2.4', '0.3.1-alpha.1', '0.3.1', '0.4.2-alpha.1', '0.4.2', '0.5.0-alpha.1', '0.5.0']) {
     for (const [label, loose] of SEMANTICS) {
       assert.equal(semver.satisfies(version, range, { includePrerelease: loose }), false,
         `${version} must not be admitted under ${label}: ${range}`)
@@ -69,24 +69,28 @@ await report.check('versions beyond the interval stay excluded under both semant
 })
 
 await report.check('newer host standards are sourced from published bytes and have distinct fingerprints', () => {
-  const newer = manifest.hosts.filter((host) => host.version.startsWith('0.2.3-alpha.') || host.version.startsWith('0.3.0-') || host.version.startsWith('0.4.0-'))
+  const newer = manifest.hosts.filter((host) => host.version.startsWith('0.2.3-alpha.') || host.version.startsWith('0.3.0-') || host.version.startsWith('0.4.0-') || host.version.startsWith('0.4.1-'))
   assert.deepEqual(newer.map((host) => host.version), [
     '0.2.3-alpha.1', '0.2.3-alpha.2', '0.2.3-alpha.3', '0.2.3-alpha.4',
-    '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2', '0.4.0-alpha.1',
+    '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2',
+    '0.3.0-rc.3', '0.3.0-rc.4', '0.3.0-rc.5', '0.4.0-alpha.1', '0.4.1-alpha.1',
   ])
   for (const host of newer) {
     const text = readFileSync(join(import.meta.dirname, 'fixtures', host.standard.fixture), 'utf8')
     assert.equal(createHash('sha256').update(text).digest('hex'), host.standard.sha256)
   }
-  assert.notEqual(newer[1].standard.sha256, manifest.hosts.find((host) => host.version === '0.2.2-rc.5').standard.sha256)
-  assert.notEqual(newer.at(-2).standard.sha256, newer[1].standard.sha256,
+  const stdOf = (version) => manifest.hosts.find((host) => host.version === version).standard.sha256
+  assert.notEqual(newer[1].standard.sha256, stdOf('0.2.2-rc.5'))
+  assert.notEqual(stdOf('0.3.0-rc.2'), newer[1].standard.sha256,
     'the 0.3.0-rc.2 standard must differ from the last 0.2.3-alpha standard')
-  assert.notEqual(newer.at(-1).standard.sha256, newer.at(-2).standard.sha256,
+  assert.notEqual(stdOf('0.4.0-alpha.1'), stdOf('0.3.0-rc.2'),
     'the 0.4.0-alpha.1 standard must differ from the 0.3.0-rc.2 standard')
+  assert.notEqual(stdOf('0.4.1-alpha.1'), stdOf('0.4.0-alpha.1'),
+    'the 0.4.1-alpha.1 standard must differ from the 0.4.0-alpha.1 standard')
 })
 
 await report.check('every newer host generation carries a committed token contract', () => {
-  const newer = manifest.hosts.filter((host) => host.version.startsWith('0.2.3-alpha.') || host.version.startsWith('0.3.0-') || host.version.startsWith('0.4.0-'))
+  const newer = manifest.hosts.filter((host) => host.version.startsWith('0.2.3-alpha.') || host.version.startsWith('0.3.0-') || host.version.startsWith('0.4.0-') || host.version.startsWith('0.4.1-'))
   for (const host of newer) {
     // tokens.sha256 records the digest of the concatenated SOURCE files (css
     // bundle plus theme client), which cannot be re-derived from the extracted
@@ -96,9 +100,15 @@ await report.check('every newer host generation carries a committed token contra
     const declarations = text.split('\n').filter((line) => line.startsWith('--dsw-'))
     assert.ok(declarations.length > 100, `${host.tokens.fixture} looks truncated (${declarations.length} declarations)`)
     assert.deepEqual(declarations, [...new Set(declarations)].sort(), `${host.tokens.fixture} must be sorted and deduplicated`)
-    if (host.version.startsWith('0.3.0-rc.') || host.version.startsWith('0.4.0-')) {
+    if (host.version.startsWith('0.3.0-rc.') || host.version.startsWith('0.4.0-') || host.version.startsWith('0.4.1-')) {
       const own = createHash('sha256').update(text, 'utf8').digest('hex')
-      assert.equal(host.tokens.fixture, `host-tokens-${own.slice(0, 12)}.css`, 'the token fixture is named by its own content digest')
+      // 0.4.1+ fixtures are named by their own content digest; the upstream
+      // 0.3.0-rc.3+ / 0.4.0 samples are named by the source-text digest.
+      assert.ok(
+        host.tokens.fixture === `host-tokens-${own.slice(0, 12)}.css`
+          || host.tokens.fixture === `host-tokens-${host.tokens.sha256.slice(0, 12)}.css`,
+        'the token fixture is named by its content or source digest',
+      )
     }
   }
 })

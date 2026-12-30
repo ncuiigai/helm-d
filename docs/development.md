@@ -13,9 +13,9 @@
 
 > **环境入口**：在仓库根执行 `. .\_env.ps1`。它按 `HELMD_NODE_EXE` / `HELMD_PNPM_MJS` → 当前 DSH 桌面自带运行时 → PATH 中满足 `>=22.19.0` 的 node 的顺序定位工具链，并为 pnpm 建 shim。`scripts/release.ps1`、`repack.ps1`、`install-local.ps1` 会自动 dot-source 它；打包与 `verify-pack` 均使用 pnpm，不再依赖 npm。CI 用 setup-node / pnpm action 提供同一组版本。
 
-当前兼容样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5`、`0.2.3-alpha.1`–`.4`、`0.3.0-alpha.1` / `rc.1` / `rc.2` 与 `0.4.0-alpha.1`；后几版的宿主依赖、preset 与 UI token 来自已发布 npm 包或桌面版 `resources/app.asar` 内的实际包。alpha.2 的宿主要求 Node `^24.22.3 || >=26.13.1`（高于本项目的 Node 编译下限），0.3.0-rc.2 桌面宿主内置 Node 24.22.3 / Electron 44.11.5；最近一次宿主冷启动实测仍在 Node 26.13.1 / dsh 0.2.3-alpha.2 上，`0.3.0-rc.1/.2` 与 `0.4.0-alpha.1` 用真实宿主模块回归了提示词契约、首轮工具限制（`tools.restrict`）及 profile/session 等检查，未冷启动。开发依赖由 `pnpm-workspace.yaml` 固定在 `0.3.0-rc.2` / cordis `4.2.0` / schemastery `3.20.0`（仅编译期 cohort）。v0.7.1 发布包延续 0.2.2-rc.5 的固定 standard fixture 基线，其他宿主安装时依赖指纹校验和自愈重新生成；v0.7.4-fork.3 的 preset 快照按 `0.4.0-alpha.1` standard（`9319099c4137`）重新生成。
+当前兼容样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5`、`0.2.3-alpha.1`–`.4`、`0.3.0-alpha.1` / `rc.1`–`rc.5`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1`（31 个宿主样本、12 份唯一 standard、13 份唯一 UI token 契约）；后几版的宿主依赖、preset 与 UI token 来自已发布 npm 包或桌面版 `resources/app.asar` 内的实际包。alpha.2 的宿主要求 Node `^24.22.3 || >=26.13.1`（高于本项目的 Node 编译下限），0.3.0-rc.2 桌面宿主内置 Node 24.22.3 / Electron 44.11.5；最近一次宿主冷启动实测仍在 Node 26.13.1 / dsh 0.2.3-alpha.2 上，`0.3.0-rc.1`–`rc.5`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1` 用真实宿主模块回归了提示词契约、首轮工具限制（`tools.restrict`）及 profile/session 等检查，未冷启动。开发依赖由 `pnpm-workspace.yaml` 固定在 `0.3.0-rc.2` / cordis `4.2.0` / schemastery `3.20.0`（仅编译期 cohort）。v0.7.1 发布包延续 0.2.2-rc.5 的固定 standard fixture 基线，其他宿主安装时依赖指纹校验和自愈重新生成；v0.7.5-fork.1 的 preset 快照按 `0.4.1-alpha.1` standard（`f5e092409871`）重新生成。
 
-> 宿主含缝检查（host-seam）默认靠 PATH / npm 全局安装探测宿主。本机只有桌面版时，可把 `resources/app.asar` 里的 `dsh/node_modules` 用 Electron 的 asar 感知 fs 解到临时目录，设 `DSH_NODE_MODULES=<临时目录>\node_modules` 后运行 `node scripts/checks/run-all.mjs`；`Host 0.3.0-rc.2` 由此 44 项全 PASS。
+> 宿主含缝检查（host-seam）默认靠 PATH / npm 全局安装探测宿主。本机只有桌面版时，可把 `resources/app.asar` 里的 `dsh/node_modules` 用 Electron 的 asar 感知 fs 解到临时目录，设 `DSH_NODE_MODULES=<临时目录>\node_modules` 后运行 `node scripts/checks/run-all.mjs`；`Host 0.4.1-alpha.1` 由此 45/45 全 PASS。
 
 ```bash
 corepack enable
@@ -26,6 +26,25 @@ pnpm test:checks
 ```
 
 > `pnpm test:checks` 依赖 `packages/helmd/dist/*.js`。刚跑过 `repack.ps1` 时先 `pnpm build`。
+
+CI 的 `host-runtime` Windows 矩阵覆盖 dsh `0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-alpha.1` 与 `0.4.1-alpha.1`，执行真实隔离宿主安装、shell 与重启验收；该任务不发送模型请求。
+
+CI 不把封印产物入库，也不执行上游的 `scripts/check-sealed.mjs`（它对照的是入库产物）；封印包由 `scripts/repack.ps1 -Development` 在 `dist-tgz/dev/` 生成并自动跑 `verify-pack --require-sealed`，不改工作区的 `dist/`。
+
+## 隔离真机验收
+
+检查集为每个检查创建独立 `DSH_HOME`；`DSH_NODE_MODULES` 指向目标宿主，同时检查其已安装前端 CSS。
+
+在仓库根目录执行；先按「打包」生成 sealed tgz。宿主安装目录独立于操作者 DSH，宿主 Node 要求以被安装版本为准。
+
+```powershell
+npm install --prefix output/dsh-rc5 @deepseek-ai/dsh@0.3.0-rc.5 --no-audit --no-fund
+node scripts/verify-machine.mjs --host output/dsh-rc5 --artifact dist-tgz/helm-d.tgz --output output/machine-validation
+```
+
+每次在输出目录新建 `run-*`：独立 `DSH_HOME`、工作区、工具目录、pnpm store 与端口；包文件采用复制安装，子进程退出后保留脱敏日志及 `report.json`。`--previous-artifact` 接收上一版 tgz，先安装旧包再安装候选包；`--old-preset` 接收旧 preset 副本，播种后要求 `HOST_UPGRADED → OK`。自愈首启仍保留旧 composition 时标记 `RESTART_REQUIRED`，重启后的 preset 与功能检查必须通过。
+
+诊断插件只加载到测试宿主，检查真实 shell 执行、preset 启用行、首轮四工具、晋升、封印参考读取、动态提示词、Case 存证及无效 E 编号拒绝。API 检查覆盖 health、tools、catalog、profile、settings、intercept。该入口不发送模型请求，不验证桌面 UI；真实 Electron 探针是独立的 `scripts/machine-electron-probe.mjs`，要求真实 Electron 可执行文件及已安装 peer 依赖的隔离插件包，不能用 Node 模拟替代。
 
 ## 单一事实源
 
@@ -49,6 +68,7 @@ pnpm test:checks
 
 ## 宿主运行时契约
 
+- Case 的证据与结论写入分别使用 Case 目录下的 `.evidence.lock/`、`.findings.lock/` 目录锁，等待超过 10 秒返回错误。进程异常退出后，确认没有写入进程再清理残留锁目录；不要在写入过程中删除锁。相同 basename 的样本在建案前拒绝，需先给工作副本使用不同文件名。
 - 动态 section 必须通过 `literalSection()` 提供 `name`、有限数值 `order`、`text` 和 `interpolate: false`。关闭或撤回时传空文本；直接省略会使新版宿主继续保留旧指令。用户文本和参考正文不能作为宿主模板求值。
 - 新版宿主的 assembly waterfall 不再携带工具；首轮筛选改在 `tools.resolve` 的会话工具选择上生效。Cordis facade 需经 `cordis.original` 归一，按原始服务共享包装；卸载必须移除自己的筛选并在最后一个实例退出时恢复方法。旧版保留 assembly 工具路径。
 - 首轮输入从已消费 inbox 消息或旧版 `user/message` 提取，排除 runtime-context 与取消输入；不能以日志末尾事件名判断用户是否发起任务。
@@ -165,6 +185,15 @@ pnpm check:refs  # 只校验是否漂移（test:checks 也会跑）
 该命令再次跑 preflight，创建 annotated tag `v<version>`，原子推送 `fiction-mode` 和 tag。tag 推送触发 Release workflow：它跑 build/typecheck/checks、封印、打包、创建 Release，再下载刚上传的 `helm-d.tgz` 校验资产名、数量与 sha256。已存在同 tag 或同 tag Release 时它直接失败，不覆盖已发布资产；要修正就发新版本。
 
 ### 直接打包（不发布）
+
+本地开发包（仓库根目录，输出到 `dist-tgz/dev/`，不可上传为正式 release）：
+
+```powershell
+pwsh -File scripts/repack.ps1 -Development
+node scripts/verify-pack.mjs --tarball dist-tgz/dev/helm-d.tgz --require-sealed
+```
+
+正式包要求当前 checkout 干净，HEAD 等于 `v<version>`。保留历史 tgz，已有的同版本 tgz 拒绝覆盖：
 
 ```powershell
 node scripts/gen-preset.mjs

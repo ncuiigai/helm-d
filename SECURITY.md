@@ -40,7 +40,8 @@ helm-d 是**运行在用户权限下的宿主插件**，不是 sandbox：
 - 需要可审计时，从源码构建：`pnpm install && pnpm build && .\scripts\repack.ps1`，并对比 `payload.dat` / `references.dat` 的哈希。
 - 发布由 `Release` workflow 在 GitHub 托管构建；本地不上传 tgz。Release 正文记录 tag、commit 与 CI 产物的 sha256。
 - 安装第三方工具（`toolbox` / `tool_recommend` / `references/` 指向的仓库）前自行审查；helm-d 不保证第三方工具的安全性。
-- `toolbox` 只接受 catalog 内**已核实 GitHub 仓库**的 release 资产，且资产必须带 GitHub 发布的 sha256 digest，缺失即拒绝安装；解压拒绝 symlink，按 `<id>/<tag>/` 隔离，失败回滚。
+- `toolbox` 只接受 catalog 内**已核实 GitHub 仓库**的 release 资产，且资产必须带 GitHub 发布的 sha256 digest，缺失即拒绝安装；下载和展开各限制 512 MiB，归档先检查路径、重复成员与类型，再从标准输出创建普通文件，不允许链接或特殊文件，按 `<id>/<tag>/` 隔离。Unix ZIP 使用 `unzip`，其余归档使用系统 `tar`。
+- `scripts/update.ps1` / `scripts/update.sh` 安装前必须与 GitHub 发布资产的 SHA-256 digest 匹配；摘要缺失或不符时停止，不清理旧依赖。
 - 模型侧通过 `toolbox` 工具安装默认被 `toolbox.modelInstall=false` 挡住，仅 UI / 操作者安装；开启该开关等于允许模型在你的机器上落第三方可执行文件。
 - 外部专业工具由宿主 shell 执行，插件不约束其重定向或请求范围；请在工具自身配置里限定扫描范围，原始输出用 `save_evidence` 入链。
 

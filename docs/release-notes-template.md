@@ -16,7 +16,7 @@ Sealed bundle built from v<version> (<commit-sha>).
 This is a fork build: it carries the creative-writing profiles (fiction / fiction-t5 / fiction-t2) and leaves upstream's security tooling intact.
 ```
 
-About 页“更新日志”读取 Release 正文；`checks: 44 PASS` 等验证数字以 CHANGELOG 对应版本段为准。
+About 页“更新日志”读取 Release 正文；`checks: 45/45 PASS` 等验证数字以 CHANGELOG 对应版本段为准。
 
 ## 发布后核验
 
